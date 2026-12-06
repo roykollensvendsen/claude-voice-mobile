@@ -1,0 +1,14 @@
+# Red run: the tests' time judges nothing, and no job that runs tests has a time cap (#227)
+
+The tests were written first, against the ratchet and workflows as they were on main
+(1ed094b): the ratchet failed a change whose tests took over 30 s plus a quarter, kept that
+budget in quality.json, and three jobs that run tests carried timeout-minutes.
+
+    FAILED tests/test_ratchet.py::test_the_tests_time_never_fails_a_change
+    FAILED tests/test_ratchet.py::test_no_time_budget_is_kept_anywhere
+    FAILED tests/test_no_job_time_cap.py::test_no_job_that_runs_tests_has_a_time_cap
+      AssertionError: assert ['checks.yml: checks', 'checks.yml: android', 'fuzz.yml: fuzz'] == []
+    3 failed, 21 passed in 0.24s
+
+The reading itself was checked on a made-up workflow at the same time and passed:
+test_the_reading_finds_a_capped_test_job_and_lets_others_be.

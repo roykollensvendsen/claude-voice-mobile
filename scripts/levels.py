@@ -4,7 +4,7 @@
 Writes one levels.json in the keys claude-voice's scripts/ratchet.py writes, so the page
 reads both repositories alike. Continuous integration runs it on every push to main and
 keeps the file with that run as the artifact `quality-levels`; the numbers are never
-committed. `quality.json` holds only the test-time budget, a limit set by hand.
+committed. `test_budget` is always null: nothing caps the tests' time (ADR-CV-021).
 
 Two keys are measured more narrowly than in claude-voice:
 
@@ -354,7 +354,7 @@ def pitest(module: str) -> Path:
 
 
 # Robolectric starts an Android image before its first test; on CI that put the timed run at
-# 51.5 s against a budget of 30 (#169), so the timed run leaves its tests out.
+# 51.5 s when the time still had a budget (#169), so the timed run leaves its tests out.
 # Nothing caps any test run's time: the owner's rule.
 LEAVE_OUT_ROBOLECTRIC = "-PcvLeaveOutRobolectric"
 

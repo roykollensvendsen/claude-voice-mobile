@@ -58,7 +58,11 @@ The tools:
 - copied code: the bridge's own line-based measure, leaving out lines that say nothing
   on their own (imports, the package line, lines of brackets only).
 
-Nothing they measure is committed. `quality.json` holds only the test-time budget.
+Nothing they measure is committed. How long the tests take is shown and fails nothing:
+the time budget and `quality.json` are gone since #227, under the owner's rule that test
+runs have no time cap, as in claude-voice's
+[ADR-CV-021](https://github.com/roykollensvendsen/claude-voice/blob/main/decisions/ADR-CV-021-the-test-suite-has-no-time-cap.md).
+Jobs that run tests carry no `timeout-minutes` either.
 `scripts/ratchet.py` compares each run's levels with main's and fails when one got
 worse, unless the pull request names it on a line of the form
 `Ratchet-Exception: <measure> - <reason>`, as in claude-voice; a line with no reason
@@ -93,6 +97,8 @@ makes its entry look new, so an honest rename needs a `detekt_baseline` exceptio
   red and a red tree is not measured.
 - Worse: three more Gradle plugins, Kover, detekt and Pitest, must be kept current, and
   the quality job adds minutes to every run.
+- Worse, since #227: a change that makes the tests slower passes. Only the ratchet's printed
+  line and the health page show it.
 - Without Arcmutate, Pitest also mutates code the Kotlin compiler generates, so a few
   mutants no test can catch may hold the score below 100.
 
