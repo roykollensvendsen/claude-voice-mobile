@@ -6,13 +6,16 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Telephony
 import android.telephony.PhoneNumberUtils
+import android.telephony.TelephonyManager
+import java.util.Locale
 
 /**
  * The phone's own message store (ADR-CVM-010). To `sms_send` it answers one question only: has the
  * owner sent a message to this number? It answers yes or no, and never hands back a message, a
  * list or a count. [permitted] says whether the app holds READ_SMS; this module never asks for
  * it. [sent] reads the address of every message in the sent box. [toE164] reads an address
- * written without its "+" in the phone's country, or gives null when it cannot.
+ * written without its "+" in the phone's country, or gives null when it cannot. To the `sms`
+ * plugin it gives [simReader], which reads a received national number in the SIM's country.
  */
 class SmsStore(
     private val permitted: () -> Boolean,
@@ -51,9 +54,27 @@ class SmsStore(
             return SmsStore(
                 { app.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED },
                 { addresses(app.contentResolver) },
-                { raw -> country()?.let { PhoneNumberUtils.formatNumberToE164(raw, it) } },
+                reader(country, PhoneNumberUtils::formatNumberToE164),
             )
         }
+
+        /**
+         * Reads a received number written without its "+", such as a national one, in the SIM's
+         * country, or gives null when the SIM gives none (ADR-CVM-010, #144). Never the network's
+         * country, which roams, and never the phone's region setting: a received number is kept
+         * as a number with no mark that it was guessed.
+         */
+        fun simReader(context: Context): (String) -> String? {
+            val telephony = context.applicationContext.getSystemService(TelephonyManager::class.java)
+            return reader({ simCountry(telephony?.simCountryIso) }, PhoneNumberUtils::formatNumberToE164)
+        }
+
+        /** The SIM's two-letter country in capitals, or null when it gives none. */
+        fun simCountry(iso: String?): String? = iso?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT)
+
+        /** A number read in [country] by [format]; null, and nothing read, when there is no country. */
+        fun reader(country: () -> String?, format: (String, String) -> String?): (String) -> String? =
+            { raw -> country()?.let { format(raw, it) } }
 
         private fun addresses(resolver: ContentResolver): Sequence<String?> =
             resolver.query(Telephony.Sms.Sent.CONTENT_URI, arrayOf(Telephony.Sms.ADDRESS), null, null, null)
