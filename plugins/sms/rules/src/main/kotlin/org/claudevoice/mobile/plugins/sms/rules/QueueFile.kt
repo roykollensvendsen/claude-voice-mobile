@@ -53,8 +53,9 @@ class QueueFile(private val file: File, private val sealer: Sealer, private val 
         }
 
     // A Keystore failure may pass on its own, so it is tried once more before the key counts as
-    // lost and the queue is dropped (#146). Bytes that open to nonsense are not tried again: the
-    // same bytes would give the same nonsense.
+    // lost and the queue is dropped (#146). A seal that is damaged fails the same way, and so is
+    // tried once more too, which costs nothing. Bytes that open but cannot be read as a queue
+    // are not tried again: the same bytes would give the same nonsense.
     @Throws(GeneralSecurityException::class)
     private fun unsealed(sealed: ByteArray): ByteArray =
         try {
