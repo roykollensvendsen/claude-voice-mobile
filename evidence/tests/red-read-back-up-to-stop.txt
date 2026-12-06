@@ -1,0 +1,8 @@
+# Red run: the voice reads a draft back only up to the stop sentence (#213, f1)
+
+The test was written first, against the description as #213 left it, which told the voice to read
+a draft's say back word for word, the stop sentence included.
+
+    SmsSendTest > the read-back stops before the sentence, so the voice never reads it to the owner FAILED
+    9 tests completed, 1 failed
+    BUILD FAILED in 1m 18s
