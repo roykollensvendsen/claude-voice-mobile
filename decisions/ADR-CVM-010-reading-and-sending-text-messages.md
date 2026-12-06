@@ -69,7 +69,9 @@ phone's own clock and offset when it arrives, not the time the network gave.
 no-backup folder and encrypted with a key in Android's Keystore. The queue
 holds at most 500 messages, or 7 days. Past either limit it drops the oldest
 message and counts the drop. If the key is lost, the queue is dropped, and the
-next answer counts those messages as dropped. A queue file that can't be read
+next answer counts those messages as dropped. A Keystore failure is tried once
+more before the key counts as lost, so a failure that passes keeps the queue
+(#146). A queue file that can't be read
 counts at least one. The key needs no unlock and no fingerprint, since the
 receiver runs while the phone is locked.
 

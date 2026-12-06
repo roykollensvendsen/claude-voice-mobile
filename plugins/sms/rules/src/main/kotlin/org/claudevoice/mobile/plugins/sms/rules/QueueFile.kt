@@ -45,11 +45,22 @@ class QueueFile(private val file: File, private val sealer: Sealer, private val 
 
     private fun opened(kept: Kept, chance: Chance): SmsQueue =
         try {
-            SmsQueue.fromBytes(sealer.open(kept.sealed), chance)
+            SmsQueue.fromBytes(unsealed(kept.sealed), chance)
         } catch (_: GeneralSecurityException) {
             SmsQueue.afterLostKey(kept.held, chance)
         } catch (_: IOException) {
             SmsQueue.afterLostKey(kept.held, chance)
+        }
+
+    // A Keystore failure may pass on its own, so it is tried once more before the key counts as
+    // lost and the queue is dropped (#146). Bytes that open to nonsense are not tried again: the
+    // same bytes would give the same nonsense.
+    @Throws(GeneralSecurityException::class)
+    private fun unsealed(sealed: ByteArray): ByteArray =
+        try {
+            sealer.open(sealed)
+        } catch (_: GeneralSecurityException) {
+            sealer.open(sealed)
         }
 
     /** How many messages the file holds, and its sealed part. */

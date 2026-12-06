@@ -89,6 +89,45 @@ class QueueFileTest {
         assertEquals(listOf("inst0002-1"), batch.messages.map { it.id })
     }
 
+    /** A Keystore that fails the first [failures] opens, then works: a failure that passes. */
+    private class Passing(private var failures: Int) : Sealer {
+        private val turned = Turned()
+        var opens = 0
+
+        override fun seal(plain: ByteArray) = turned.seal(plain)
+
+        override fun open(sealed: ByteArray): ByteArray {
+            opens += 1
+            if (failures > 0) {
+                failures -= 1
+                throw GeneralSecurityException("the Keystore is busy")
+            }
+            return turned.open(sealed)
+        }
+    }
+
+    @Test
+    fun `a Keystore failure that passes keeps the queue and every message in it (#146)`() {
+        val q = QueueFile(file(), Turned(), sync).load(Fixed("inst0001"))
+        q.add("+4700000021", "Ses vi klokka seks?", at, now, noCountry)
+        QueueFile(file(), Turned(), sync).save(q)
+        val back = QueueFile(file(), Passing(failures = 1), sync).load(Fixed("inst0002"))
+        val batch = back.since(null, now)
+        assertEquals(0, batch.dropped)
+        assertEquals(listOf("inst0001-1"), batch.messages.map { it.id })
+    }
+
+    @Test
+    fun `a key that fails twice is lost, and the Keystore is asked no more than twice`() {
+        val q = QueueFile(file(), Turned(), sync).load(Fixed("inst0001"))
+        q.add("+4700000021", "en", at, now, noCountry)
+        QueueFile(file(), Turned(), sync).save(q)
+        val keystore = Passing(failures = 2)
+        val back = QueueFile(file(), keystore, sync).load(Fixed("inst0002"))
+        assertEquals(1, back.since(null, now).dropped)
+        assertEquals(2, keystore.opens)
+    }
+
     @Test
     fun `a lost key on a queue that held nothing counts nothing dropped`() {
         QueueFile(file(), Turned(), sync).save(QueueFile(file(), Turned(), sync).load(Fixed("inst0001")))
