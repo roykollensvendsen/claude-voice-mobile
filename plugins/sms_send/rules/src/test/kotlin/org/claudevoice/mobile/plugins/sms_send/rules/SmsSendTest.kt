@@ -54,6 +54,12 @@ class SmsSendTest {
     }
 
     @Test
+    fun `the read-back stops before the sentence, so the voice never reads it to the owner`() {
+        val request = SmsSend.TOOLS.single { it.name == SmsSend.REQUEST }
+        assertTrue(request.description.contains("Read a draft's say back to the owner word for word, up to its last sentence,"))
+    }
+
+    @Test
     fun `a draft's say ends with the sentence that makes the voice wait for the owner`() {
         val drafted = say(call(SmsSend.REQUEST, """{"to":"+4700000001","text":"Hei"}"""))
         assertEquals("Draft to +4700000001: 'Hei' $stop", drafted)
