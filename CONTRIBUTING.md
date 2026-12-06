@@ -72,10 +72,16 @@ Each build carries its own version, read from git (#212). The version code is th
 number of commits up to the one built. The version name is the base version, the
 short commit, and the plugins the build took, such as
 `0.0.1+a48327b (status,sms,sms_send)`. `-dirty` after the commit means there were
-changes not yet committed. `-shallow` means the copy lacked the history, so the
+changes not yet committed, new files that git does not track yet included, since
+they can change the build too. `-shallow` means the copy lacked the history, so the
 code fell back to 1. On the phone the name is under Settings, Apps, claude-voice,
-and the hub reads it in `agent_info`. A build from a branch behind main has a lower
-code, and Android refuses to install it over a newer one; uninstall first.
+and the hub reads it in `agent_info`.
+
+Android installs a build only over one with the same or a lower code. A build from
+a branch behind main has a lower code than a main build, so it is refused over one.
+A build from a branch ahead of main has a higher code, so the next main builds are
+refused over it until main has caught up. Either way, uninstalling first works,
+but it drops the pairing.
 
 ## How a change is made
 
