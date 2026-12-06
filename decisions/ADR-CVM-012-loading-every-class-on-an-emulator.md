@@ -64,7 +64,10 @@ annotated tag v2.38.0 points to upstream, read from GitHub on 2026-12-06.
   whoever last edited its schedule. So a failed run at night or on main opens
   an issue in this repository, or comments on the one already open. The owner
   and the manager see it there. A run started by hand opens none, since whoever
-  started it is watching. For this the job may write issues, and nothing else.
+  started it is watching. A second job does this, and only it may write issues.
+  It runs only after a failure, and uses no action of anyone else's, so the
+  third parties' actions in the job that loads the classes never hold a token
+  that can write anything.
 - **Every class's static set-up runs in the test.** Loading a class runs it, so
   static set-up must stay free of side effects: no file, network, preference or
   system call there. A class that needs one does it on first use instead.
