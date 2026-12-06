@@ -1,0 +1,8 @@
+# Red run: the Android-regex scan reads Java sources too (#149, part 2)
+
+The test was written first, against the scan as it was: only `.kt` files under `src/main`. Given
+a Kotlin file, a Java file and a Java file under build output, it found only the Kotlin one.
+
+    FAILED tests/test_android_regex.py::test_the_scan_reads_java_sources_too_and_never_build_output
+    AssertionError: assert ['a/src/main/kotlin/K.kt'] == ['a/src/main/java/J.java', 'a/src/main/kotlin/K.kt']
+    1 failed, 2 passed in 0.63s
