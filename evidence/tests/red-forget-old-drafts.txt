@@ -1,0 +1,35 @@
+# Red run: old drafts are forgotten, and a draft's 15 minutes ignore the phone's clock (#226)
+
+The outbox tests were written first, against the outbox as it was on main (d643443):
+drafts were kept until the app restarted, and a draft's 15 minutes were counted on
+the phone's clock. The outbox already took the forward-only time as an input, unused, so the
+tests could compile.
+
+    :plugins:sms_send:rules:test --tests '*OutboxTest'
+    36 tests completed, 4 failed
+
+    setting the phone's clock forward does not cut a draft's 15 minutes short()
+      expected: <true> but was: <false>
+    setting the phone's clock back does not stretch a draft's 15 minutes()
+      expected: <That draft ran out 15 minutes after its last change, unsent; ...> but was: <Sending to ...
+    a draft that ran out is forgotten a day after its last change, and then answers as no such draft()
+      expected: <There is no draft by that token waiting; ...> but was: <That draft ran out 1...
+    a sent text is kept a day after the yes, then forgotten()
+      expected: <There is no draft by that token waiting; ...> but was: <Too late to stop; it ...
+
+Two more tests passed on the old outbox and stay as guards against forgetting too much:
+"an armed text is never forgotten before its timer runs" and "the daily limit counts the
+same before and after old drafts are forgotten". A test that a stopped draft is forgotten
+was dropped: a stopped draft already answered as no such draft, so it could not be seen red.
+
+The workflow reader in tests/test_no_job_time_cap.py, given a workflow without jobs, raised
+IndexError before; its new test was run against the old reader and failed that way:
+
+    E       IndexError: list index out of range
+    1 failed, 2 deselected
+
+The first mutation run of the change left survivors: a Kotlin getter on each state, and the
+line that moves a draft's day on a new version. Three tests were added for them and each was
+seen red against its mutant: a held draft survives the clock set a day forward, an armed text
+can still be stopped two days on, and a new version moves the day a draft is kept from. The
+sending rules' mutation run then killed 512 of 512.
