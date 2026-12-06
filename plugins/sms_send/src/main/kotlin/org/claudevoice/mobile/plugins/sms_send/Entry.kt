@@ -13,6 +13,7 @@ import org.claudevoice.mobile.pluginapi.Plugin
 import org.claudevoice.mobile.plugins.sms_send.rules.Contact
 import org.claudevoice.mobile.plugins.sms_send.rules.Countries
 import org.claudevoice.mobile.plugins.sms_send.rules.Journal
+import org.claudevoice.mobile.plugins.sms_send.rules.Mobiles
 import org.claudevoice.mobile.plugins.sms_send.rules.Outbox
 import org.claudevoice.mobile.plugins.sms_send.rules.PlainFile
 import org.claudevoice.mobile.plugins.sms_send.rules.Recipients
@@ -54,8 +55,11 @@ object Entry {
         val radio = Radio(app, reports)
         // With no journal, Tracking holds nothing, so every yes is refused rather than sent unmarked.
         val tracking = Tracking(journal, radio::subscribed, permitted, log)
-        val outbox = Outbox.onThePhone(send = radio::send, failed = log, tracking = tracking)
         val telephony = app.getSystemService(TelephonyManager::class.java)
+        // A text goes only to a mobile number in the SIM's own country: the SIM's alone, never the
+        // phone's region, since a wrong guess here would let a foreign number through (#154).
+        val mobiles = Mobiles.onThePhone { Countries.chosen(telephony?.simCountryIso, null) }
+        val outbox = Outbox.onThePhone(send = radio::send, failed = log, mobiles = mobiles, tracking = tracking)
         // The SIM's country, else the phone's region; never the network's, which roams (Countries).
         val country = { Countries.chosen(telephony?.simCountryIso, Locale.getDefault().country) }
         val contacts = Contacts.on(app, country)

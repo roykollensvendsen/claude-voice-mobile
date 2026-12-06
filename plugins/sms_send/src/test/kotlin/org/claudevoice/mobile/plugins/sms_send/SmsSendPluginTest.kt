@@ -14,6 +14,7 @@ import org.claudevoice.mobile.capabilities.cursorqueue.Chance
 import org.claudevoice.mobile.plugins.sms_send.rules.Contact
 import org.claudevoice.mobile.plugins.sms_send.rules.Journal
 import org.claudevoice.mobile.plugins.sms_send.rules.PlainFile
+import org.claudevoice.mobile.plugins.sms_send.rules.Mobiles
 import org.claudevoice.mobile.plugins.sms_send.rules.Outbox
 import org.claudevoice.mobile.plugins.sms_send.rules.Recipients
 import org.claudevoice.mobile.plugins.sms_send.rules.SmsSend
@@ -30,6 +31,8 @@ class SmsSendPluginTest {
         send = { _ -> },
         failed = {},
         tokens = { "t1" },
+        // The made-up +47 00 range no one is given, on a Norwegian SIM.
+        mobiles = Mobiles(mapOf("NO" to Regex("\\+4700[0-9]{6}"))) { "NO" },
     )
     // A made-up contact, with a number in the +47 00 range no one is given.
     private val recipients = Recipients(Clock.fixed(Instant.EPOCH, ZoneId.of("UTC")), { "p1" }) { matches ->

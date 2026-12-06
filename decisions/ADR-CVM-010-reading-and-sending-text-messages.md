@@ -587,8 +587,13 @@ and mailbox keep, for these tools, the outcome and a count of recipients or
 results, never names, numbers or text. No protocol version changes: `to` as
 a list or a `pick` is the plugin's own argument schema.
 
-**What waits still:** the mobile ranges and a draft lapsing after 15 minutes.
-One draft per recipient comes with several recipients, as above.
+**Built since (#154):** the mobile ranges and a draft lapsing after 15 minutes,
+as "What may be drafted" says. The table holds Norway alone, 8 digits starting
+with 4 or 9, so a phone whose SIM is not Norwegian, or gives no country, sends
+no text. The SIM's country is read on every request, never the phone's region
+setting. A yes to a lapsed draft is refused and sends nothing. A new request to
+the same recipient makes a new draft, with a new token. A confirmed text never
+lapses. One draft per recipient comes with several recipients, as above.
 
 ## Consequences
 
