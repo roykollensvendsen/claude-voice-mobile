@@ -1,0 +1,9 @@
+# Red run: asking git whether anything changed takes no lock (#214, f1)
+
+The test was written first, against the question as #214 left it, a plain `git status --porcelain`.
+That may refresh `.git/index` and take `index.lock`, and so clash with the owner's own git command
+while the build is configured.
+
+    BuildVersionTest > asking whether anything changed never locks or rewrites the owner's git index FAILED
+    8 tests completed, 1 failed
+    BUILD FAILED in 12s
