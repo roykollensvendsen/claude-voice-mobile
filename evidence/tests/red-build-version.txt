@@ -1,0 +1,15 @@
+# Red run: each build carries its own version (#212)
+
+The test was written first, against a stub that gave every build the code 1 and the name 0.0.1,
+and read every answer from git as unknown. Six of its seven tests failed. The seventh passed
+against the stub too: it checks that answers git did not give are read as unknown, and the stub
+read everything that way. It is kept to show that a missing answer never becomes a made-up number.
+
+    BuildVersionTest > a build with changes not yet committed says so in its name FAILED
+    BuildVersionTest > the version name gives the base, the commit and the plugins the build took FAILED
+    BuildVersionTest > the version code is the number of commits up to the one built FAILED
+    BuildVersionTest > a shallow copy counts too few commits, so its code is 1 and its name says shallow FAILED
+    BuildVersionTest > git's answers are read as a count, a short commit, whether it is shallow and whether anything changed FAILED
+    BuildVersionTest > without git the code is 1 and the name says the commit is unknown FAILED
+    7 tests completed, 6 failed
+    BUILD FAILED in 53s

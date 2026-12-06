@@ -57,6 +57,26 @@ Run them after the last edit, not before it. A file edited after the format
 gate ran will fail in continuous integration, which is the cheapest possible
 way to learn that the gates are not a ritual performed once.
 
+## Building an app for a phone
+
+A build takes only the plugins `-PcvPlugins` names, and `status` alone when it
+names none ([ADR-CVM-007](decisions/ADR-CVM-007-modules-each-install-picks.md)).
+So a build meant to read and send text messages names them:
+
+<!-- not run: it builds an app -->
+```
+./gradlew -PcvPlugins=status,sms,sms_send :app:assembleDebug
+```
+
+Each build carries its own version, read from git (#212). The version code is the
+number of commits up to the one built. The version name is the base version, the
+short commit, and the plugins the build took, such as
+`0.0.1+a48327b (status,sms,sms_send)`. `-dirty` after the commit means there were
+changes not yet committed. `-shallow` means the copy lacked the history, so the
+code fell back to 1. On the phone the name is under Settings, Apps, claude-voice,
+and the hub reads it in `agent_info`. A build from a branch behind main has a lower
+code, and Android refuses to install it over a newer one; uninstall first.
+
 ## How a change is made
 
 1. **Decide before you build.** A choice that costs more to reverse than to

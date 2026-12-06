@@ -4,6 +4,14 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+// The plugins -PcvPlugins picked (ADR-CVM-007): each is a dependency, and the app's list of them is
+// generated, so no code names a plugin that was left out of the build.
+@Suppress("UNCHECKED_CAST")
+val pickedPlugins = gradle.extensions.extraProperties["cvPlugins"] as List<String>
+
+// #212: each build's own version, from git, so two builds can be told apart on the phone.
+val git = providers.of(GitFacts::class) { parameters.dir.set(rootProject.layout.projectDirectory) }.get()
+
 android {
     namespace = "org.claudevoice.mobile.app"
     // Robolectric reads the app's own resources: its strings and its manifest.
@@ -13,8 +21,8 @@ android {
         applicationId = "org.claudevoice.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = BuildVersion.code(git)
+        versionName = BuildVersion.name(git, pickedPlugins)
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -80,11 +88,6 @@ androidComponents {
         }
     }
 }
-
-// The plugins -PcvPlugins picked (ADR-CVM-007): each is a dependency, and the app's list of them is
-// generated, so no code names a plugin that was left out of the build.
-@Suppress("UNCHECKED_CAST")
-val pickedPlugins = gradle.extensions.extraProperties["cvPlugins"] as List<String>
 
 abstract class BuiltPlugins : DefaultTask() {
     @get:Input
