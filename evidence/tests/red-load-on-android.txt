@@ -17,3 +17,19 @@ Senders was the only class it named. With the flag taken out again, the same run
 
     Finished 1 tests on Medium_Phone_API_35(AVD) - 15
     BUILD SUCCESSFUL in 23s
+
+## The guard that every picked plugin is in the list (quality f1 on #223)
+
+App sits in the first dex file, so a dex file left out of the class list would hide classes
+without failing the check on App. The test now also needs each picked plugin's Entry class in the
+list. Seen red by dropping every plugin class from the list on purpose, on the same emulator:
+
+    java.lang.AssertionError: these plugins' classes are missing from the list expected:<[]> but
+    was:<[org.claudevoice.mobile.plugins.sms.Entry, org.claudevoice.mobile.plugins.sms_send.Entry,
+    org.claudevoice.mobile.plugins.status.Entry]>
+    BUILD FAILED in 1m 4s
+
+With the planted filter taken out again:
+
+    Finished 1 tests on Medium_Phone_API_35(AVD) - 15
+    BUILD SUCCESSFUL in 27s

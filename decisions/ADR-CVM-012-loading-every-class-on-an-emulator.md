@@ -60,6 +60,17 @@ annotated tag v2.38.0 points to upstream, read from GitHub on 2026-12-06.
 - **A fault can reach main.** A pull request is not held back by it. The night
   run or the push to main shows it red, at the latest the next morning. Anyone
   building for a phone from main should look at main's latest run first.
+- **A red run opens an issue.** GitHub mails a failed scheduled run only to
+  whoever last edited its schedule. So a failed run at night or on main opens
+  an issue in this repository, or comments on the one already open. The owner
+  and the manager see it there. A run started by hand opens none, since whoever
+  started it is watching. For this the job may write issues, and nothing else.
+- **Every class's static set-up runs in the test.** Loading a class runs it, so
+  static set-up must stay free of side effects: no file, network, preference or
+  system call there. A class that needs one does it on first use instead.
+- **Runs on main are never cut short** (the owner's rule, pinned in
+  `tests/test_workflow_concurrency.py`). So two pushes close together each run
+  in full, side by side.
 - **A third party's code runs in CI.** The action is pinned to a commit, so a
   changed tag changes nothing here. Moving to a newer version means checking
   its tag against its commit again, as above.
@@ -67,9 +78,10 @@ annotated tag v2.38.0 points to upstream, read from GitHub on 2026-12-06.
   `sdkmanager` downloads it and checks it against Google's own list, outside
   `gradle/verification-metadata.xml`.
 - **The class list uses `DexFile`,** which Android deprecated for loading code.
-  It still lists classes on API 35. If a later Android removes it, the test fails
-  on its own check that the list holds the app's `App` class, never by passing
-  with an empty list.
+  It still lists classes on API 35. The test checks that the list holds the
+  app's `App` class and each picked plugin's `Entry` class, which may sit in
+  different dex files. So if a later Android drops `DexFile`, or a dex file goes
+  missing from the list, the test fails rather than passing on a short list.
 - **Loading is not running.** A fault that shows only when a method runs, not
   when its class loads, is still missed. This catches the kind #147 was, and no
   more.
