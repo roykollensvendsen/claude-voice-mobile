@@ -40,8 +40,8 @@ The app's measures, from the levels main's checks keep. The `quality` job in
 run keeps its `levels.json` as the artifact `quality-levels` (ADR-CV-009 in
 claude-voice). The tools are chosen in
 [ADR-CVM-004](../../../decisions/ADR-CVM-004-measuring-the-apps-code-health.md).
-`quality.json` holds only the test-time budget, and nothing measured is
-committed.
+Nothing measured is committed, and the tests' time fails nothing (ADR-CV-021
+in claude-voice).
 
 The repository has two halves. The Kotlin half is the app: the Gradle modules
 `:core`, `:plugin-api`, `:app` and `:plugins:*`, with their layer rules in
@@ -57,7 +57,7 @@ The repository has two halves. The Kotlin half is the app: the Gradle modules
 | Modules in their layers | `checkLayers`, one per refused edge | not measured |
 | Import cycles | groups of packages importing each other | not measured |
 | Copied code | the bridge's measure (six lines in a row, indentation ignored), leaving out imports, the package line and lines of brackets only | not measured |
-| Time the tests take | the four test tasks, against `quality.json`'s budget | not measured |
+| Time the tests take | the timed test tasks, shown and never judged | not measured |
 | Checks on main | the latest run, which the bridge asks GitHub for | the same run |
 
 The ratchet, `scripts/ratchet.py`, runs in the same job. It fails a pull

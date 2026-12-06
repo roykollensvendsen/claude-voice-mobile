@@ -8,8 +8,8 @@ A change that makes one worse fails, unless its pull request has a line of its o
 
 naming the measure. Main keeps its levels with each of its runs as the artifact
 `quality-levels` (claude-voice's ADR-CV-009); when they are missing, the base is measured
-in a copy of it, with the copy's own scripts/levels.py. `quality.json` holds only the
-tests' time budget, a limit set by hand.
+in a copy of it, with the copy's own scripts/levels.py. How long the tests took is printed
+and judges nothing: the owner's rule is no time caps on test runs (claude-voice's ADR-CV-021).
 
 detekt's baseline (config/detekt-baseline.xml) lists the findings the code had when
 detekt became part of the gate, so that only new ones fail. It may only shrink: an entry
@@ -42,12 +42,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
-FILE = ROOT / "quality.json"
 BASELINE = Path("config") / "detekt-baseline.xml"
 COVERAGE_WOBBLE = 0.5  # percentage points: coverage differs slightly between machines and versions
 HIGHER = ("coverage", "mutants", "tests")
 LOWER = ("lint_errors", "type_errors", "cycles", "layer_violations", "duplication")
-DEFAULT_BUDGET = {"seconds": 30, "tolerance": 0.25}
 NEW_FILE_CEILING = 15  # the most tangled function a new file may have, as in claude-voice
 # A main source file: the module, then the path under the source root, which is the package path.
 SOURCE = re.compile(r"^(?P<module>.+?)/src/main/(?:kotlin|java)/(?P<path>.+\.kt)$")
@@ -74,10 +72,9 @@ def compare(
     base: dict[str, Any],
     now: dict[str, Any],
     allowed: set[str],
-    budget: dict[str, Any],
     changed: set[str] | frozenset[str] = frozenset(),
 ) -> list[str]:
-    """What is wrong: a measure worse than the base without an exception, or the tests over budget.
+    """What is wrong: a measure worse than the base without an exception. Time is never judged.
 
     Better levels need no recording: main measures its own.
     """
@@ -98,12 +95,6 @@ def compare(
                 found.append(
                     f"{file} is new and has a function of complexity {score}; keep it at {NEW_FILE_CEILING}"
                 )
-    limit = budget["seconds"] * (1 + budget["tolerance"])
-    if now["test_seconds"] > limit:
-        found.append(
-            f"test_seconds is {now['test_seconds']}, over the budget of {budget['seconds']}"
-            f" (+{budget['tolerance']:.0%})"
-        )
     return found
 
 
@@ -167,14 +158,6 @@ def baseline_added(base: str | None, now: str) -> list[str]:
     return sorted(_ids(now) - (_ids(base) if base else set()))
 
 
-def budget(path: Path) -> dict[str, Any]:
-    """The tests' time budget, the one thing `quality.json` keeps."""
-    try:
-        return dict(json.loads(path.read_text())["test_budget"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return dict(DEFAULT_BUDGET)
-
-
 def base_levels(kept: Path | None, measure_base: Callable[[], dict[str, Any]]) -> dict[str, Any]:
     """Main's kept levels for the base, or, when they are missing, the base measured."""
     try:
@@ -228,7 +211,9 @@ def check(base_ref: str, kept: Path | None, out: Path | None) -> list[str]:
         out.write_text(json.dumps(now, indent=2, sort_keys=True) + "\n")
     allowed = exceptions(os.environ.get("RATCHET_EXCEPTIONS", ""))
     touched = _git("diff", "--name-only", f"{base_ref}...HEAD").stdout.split()
-    found = compare(base, now, allowed, budget(FILE), changed_sources(touched))
+    took = f"The tests took {now['test_seconds']} s; main took {base.get('test_seconds')} s."
+    print(took, "Nothing fails on it.")  # noqa: T201
+    found = compare(base, now, allowed, changed_sources(touched))
     shown = _git("show", f"{base_ref}:{BASELINE.as_posix()}")
     added = baseline_added(shown.stdout if shown.returncode == 0 else None, (ROOT / BASELINE).read_text())
     if added and "detekt_baseline" not in allowed:

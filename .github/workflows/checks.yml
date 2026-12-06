@@ -72,7 +72,6 @@ jobs:
 
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10          # the default is 360; this job takes under a minute
     strategy:
       fail-fast: false           # one version failing should not hide another
       matrix:                    # every version pyproject.toml claims to support
@@ -129,7 +128,6 @@ jobs:
   # The runner image already holds the Android SDK and points ANDROID_HOME at it.
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 20          # a cold Gradle cache takes about five minutes
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
@@ -157,8 +155,8 @@ jobs:
   # The app's code health, for the bridge's code-health page. scripts/ratchet.py measures it
   # with scripts/levels.py and fails when a measure got worse than the base, unless the
   # pull request names it on a Ratchet-Exception line. Main keeps its levels with its own
-  # run as the artifact quality-levels. Nothing measured is committed; quality.json holds
-  # only the test-time budget.
+  # run as the artifact quality-levels. Nothing measured is committed, and the tests' time
+  # fails nothing (ADR-CV-021).
   quality:
     runs-on: ubuntu-latest
     # No time limit, on purpose, as in claude-voice: this job holds the mutation run, and a
