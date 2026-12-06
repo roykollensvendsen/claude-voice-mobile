@@ -1,0 +1,19 @@
+# Red run: every class of ours loads on Android (#149, part 1)
+
+The test, EveryClassLoadsTest, was run on an Android 15 emulator (API 35, the virtual device
+Medium_Phone_API_35, started read-only and without a window, with no phone attached) with a fault
+planted on purpose: the flag `(?U)` added to the DIGITS pattern in plugins/sms/rules' Senders, the
+kind of pattern that crashed the receiver in #147. The laptop's Java accepts it; Android refuses it.
+
+    ./gradlew -PcvPlugins=all :app:connectedDebugAndroidTest   (ANDROID_SERIAL=emulator-5554)
+
+    EveryClassLoadsTest > everyClassOfTheAppsOwnLoadsOnAndroid[Medium_Phone_API_35(AVD) - 15] FAILED
+    java.lang.AssertionError: expected:<[]> but was:<[org.claudevoice.mobile.plugins.sms.rules.Senders:
+    java.lang.ExceptionInInitializerError, caused by java.util.regex.PatternSyntaxException: Syntax
+    error in regexp pattern near index 3
+    BUILD FAILED in 2m 18s
+
+Senders was the only class it named. With the flag taken out again, the same run was green:
+
+    Finished 1 tests on Medium_Phone_API_35(AVD) - 15
+    BUILD SUCCESSFUL in 23s

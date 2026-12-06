@@ -23,6 +23,8 @@ android {
         targetSdk = 35
         versionCode = BuildVersion.code(git)
         versionName = BuildVersion.name(git, pickedPlugins)
+        // Only the emulator job runs the tests under src/androidTest (#149).
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -172,4 +174,6 @@ dependencies {
     pickedPlugins.forEach { implementation(project(":plugins:$it")) }
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }
