@@ -52,7 +52,7 @@ class ByNameTest {
     @Test
     fun `the read-back of a draft by name names the contact and the whole number`() {
         val reply = call("sms_send_request", """{"to":"Ola","text":"Hei"}""")
-        assertEquals("Draft to Ola Nordmann, +4700000056: 'Hei'", field(reply, "say"))
+        assertEquals("Draft to Ola Nordmann, +4700000056: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", field(reply, "say"))
     }
 
     @Test
@@ -77,7 +77,7 @@ class ByNameTest {
     @Test
     fun `the read-back of a draft by number is as before`() {
         val reply = call("sms_send_request", """{"to":"+4700000001","text":"Hei"}""")
-        assertEquals("Draft to +4700000001: 'Hei'", field(reply, "say"))
+        assertEquals("Draft to +4700000001: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", field(reply, "say"))
     }
 
     @Test
@@ -86,7 +86,7 @@ class ByNameTest {
         assertFalse(choices.containsKey("token"))
         val pick = choices.getValue("choices").jsonArray[1].jsonObject.getValue("pick").jsonPrimitive.content
         val draft = call("sms_send_request", """{"to":"$pick","text":"Hei"}""")
-        assertEquals("Draft to Kari Nordmann, +4700000034: 'Hei'", field(draft, "say"))
+        assertEquals("Draft to Kari Nordmann, +4700000034: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", field(draft, "say"))
     }
 
     @Test
@@ -95,7 +95,7 @@ class ByNameTest {
         val item = choices.getValue("choices").jsonArray.single().jsonObject
         assertEquals("Per Berg, mobile ending 78, guessed +47", item.getValue("say").jsonPrimitive.content)
         val draft = call("sms_send_request", """{"to":"${item.getValue("pick").jsonPrimitive.content}","text":"Hei"}""")
-        assertEquals("Draft to Per Berg, +4700000078: 'Hei'", field(draft, "say"))
+        assertEquals("Draft to Per Berg, +4700000078: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", field(draft, "say"))
     }
 
     @Test

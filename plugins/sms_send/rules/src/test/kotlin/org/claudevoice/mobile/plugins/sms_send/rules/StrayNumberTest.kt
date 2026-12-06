@@ -44,20 +44,20 @@ class StrayNumberTest {
     @Test
     fun `a number no contact has and no text went to gets both marks`() {
         assertEquals(
-            "Draft to +4700000001 (not in your contacts, never texted before): 'Hei'",
+            "Draft to +4700000001 (not in your contacts, never texted before): 'Hei' ${SmsSend.WAIT_FOR_ANSWER}",
             Phone(contacts = emptySet(), texted = emptySet()).request(a),
         )
     }
 
     @Test
     fun `a number in the contacts that was texted before gets no mark, and is read back as the number`() {
-        assertEquals("Draft to +4700000001: 'Hei'", Phone(contacts = setOf(a), texted = setOf(a)).request(a))
+        assertEquals("Draft to +4700000001: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", Phone(contacts = setOf(a), texted = setOf(a)).request(a))
     }
 
     @Test
     fun `a number in the contacts that was never texted gets only that mark`() {
         assertEquals(
-            "Draft to +4700000001 (never texted before): 'Hei'",
+            "Draft to +4700000001 (never texted before): 'Hei' ${SmsSend.WAIT_FOR_ANSWER}",
             Phone(contacts = setOf(a), texted = emptySet()).request(a),
         )
     }
@@ -65,28 +65,28 @@ class StrayNumberTest {
     @Test
     fun `a number texted before but in no contact gets only that mark`() {
         assertEquals(
-            "Draft to +4700000001 (not in your contacts): 'Hei'",
+            "Draft to +4700000001 (not in your contacts): 'Hei' ${SmsSend.WAIT_FOR_ANSWER}",
             Phone(contacts = emptySet(), texted = setOf(a)).request(a),
         )
     }
 
     @Test
     fun `without leave to read contacts or texts there is no mark and no claim`() {
-        assertEquals("Draft to +4700000001: 'Hei'", Phone(contacts = null, texted = null).request(a))
+        assertEquals("Draft to +4700000001: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", Phone(contacts = null, texted = null).request(a))
     }
 
     @Test
     fun `a contact found by name is never marked as not in the contacts, and its mark costs no lookup`() {
         val phone = Phone(contacts = emptySet(), texted = emptySet())
         repeat(Recipients.LOOKUPS - 1) { phone.recipients.resolve("Per") }
-        assertEquals("Draft to Per Hansen, +4700000090 (never texted before): 'Hei'", phone.request("Per"))
-        assertEquals("Draft to +4700000001 (not checked): 'Hei'", phone.request(a))
+        assertEquals("Draft to Per Hansen, +4700000090 (never texted before): 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", phone.request("Per"))
+        assertEquals("Draft to +4700000001 (not checked): 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", phone.request(a))
     }
 
     @Test
     fun `each recipient in a list gets its own marks, in read-back order`() {
         assertEquals(
-            "Draft to +4700000002; +4700000001 (not in your contacts, never texted before): 'Hei'",
+            "Draft to +4700000002; +4700000001 (not in your contacts, never texted before): 'Hei' ${SmsSend.WAIT_FOR_ANSWER}",
             Phone(contacts = setOf(b), texted = setOf(b)).request(b, a),
         )
     }
@@ -107,7 +107,7 @@ class StrayNumberTest {
         val phone = Phone(contacts = emptySet(), texted = emptySet())
         repeat(Recipients.LOOKUPS) { phone.recipients.resolve("Per") }
         val before = phone.checks
-        assertEquals("Draft to +4700000001 (not checked): 'Hei'", phone.request(a))
+        assertEquals("Draft to +4700000001 (not checked): 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", phone.request(a))
         assertEquals(before, phone.checks)
     }
 
@@ -115,21 +115,21 @@ class StrayNumberTest {
     fun `a number checked when only the sent box may be read still counts as a lookup`() {
         val phone = Phone(contacts = null, texted = emptySet())
         repeat(Recipients.LOOKUPS) { phone.request("+47000001%02d".format(it)) }
-        assertEquals("Draft to +4700000001 (not checked): 'Hei'", phone.request(a))
+        assertEquals("Draft to +4700000001 (not checked): 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", phone.request(a))
     }
 
     @Test
     fun `a number checked when only the contacts may be read still counts as a lookup`() {
         val phone = Phone(contacts = emptySet(), texted = null)
         repeat(Recipients.LOOKUPS) { phone.request("+47000001%02d".format(it)) }
-        assertEquals("Draft to +4700000001 (not checked): 'Hei'", phone.request(a))
+        assertEquals("Draft to +4700000001 (not checked): 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", phone.request(a))
     }
 
     @Test
     fun `a number nothing may be read about costs no lookup`() {
         val phone = Phone(contacts = null, texted = null)
         repeat(Recipients.LOOKUPS) { phone.request("+47000001%02d".format(it)) }
-        assertEquals("Draft to +4700000001: 'Hei'", phone.request(a))
+        assertEquals("Draft to +4700000001: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", phone.request(a))
     }
 
     @Test
@@ -176,6 +176,6 @@ class StrayNumberTest {
     @Test
     fun `an outbox with no readings, as before, marks nothing`() {
         val box = Outbox(clock, { _, _ -> }, { _ -> }, {}, { "t1" })
-        assertEquals("Draft to +4700000001: 'Hei'", say(box.request(a, "Hei")))
+        assertEquals("Draft to +4700000001: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", say(box.request(a, "Hei")))
     }
 }

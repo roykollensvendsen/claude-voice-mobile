@@ -154,7 +154,7 @@ class Recipients(
             JsonObject(mapOf("pick" to JsonPrimitive(pick), "say" to JsonPrimitive(say)))
         }
         val say = words.withIndex().joinToString("; ", "Which one? ", ".") { (i, it) -> "${i + 1}: $it" } +
-            (if (more) " $MORE" else "")
+            (if (more) " $MORE" else "") + " ${SmsSend.WAIT_FOR_ANSWER}"
         return Resolved.Answered(
             Reply.Answer(JsonObject(mapOf("choices" to JsonArray(items), "say" to JsonPrimitive(say)))),
         )

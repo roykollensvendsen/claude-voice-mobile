@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -33,10 +34,29 @@ class SmsSendTest {
 
     @Test
     fun `a request, its confirm and the timer go through the tools to the radio`() {
-        assertEquals("Draft to +4700000001: 'Hei'", say(call(SmsSend.REQUEST, """{"to":"+4700000001","text":"Hei"}""")))
+        assertEquals("Draft to +4700000001: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", say(call(SmsSend.REQUEST, """{"to":"+4700000001","text":"Hei"}""")))
         assertTrue(say(call(SmsSend.CONFIRM, """{"token":"t1","version":1}""")).startsWith("Sending to +4700000001"))
         timers.single().run()
         assertEquals(listOf("+4700000001" to "Hei"), sent)
+    }
+
+    // #210: the plugin standard's sentence, word for word, so the voice stops after asking.
+    private val stop =
+        "After reading the question aloud, end your turn at once. Say nothing else until the owner answers."
+
+    @Test
+    fun `the request's description ends with the sentence that makes the voice wait for the owner`() {
+        val request = SmsSend.TOOLS.single { it.name == SmsSend.REQUEST }
+        assertTrue(request.description.endsWith(" $stop"), request.description)
+        for (tool in SmsSend.TOOLS.filter { it.name != SmsSend.REQUEST }) {
+            assertFalse(tool.description.contains(stop), tool.name)
+        }
+    }
+
+    @Test
+    fun `a draft's say ends with the sentence that makes the voice wait for the owner`() {
+        val drafted = say(call(SmsSend.REQUEST, """{"to":"+4700000001","text":"Hei"}"""))
+        assertEquals("Draft to +4700000001: 'Hei' $stop", drafted)
     }
 
     @Test

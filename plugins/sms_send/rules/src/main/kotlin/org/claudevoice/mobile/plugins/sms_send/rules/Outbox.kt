@@ -174,7 +174,9 @@ class Outbox(
         return answer(
             "token" to JsonPrimitive(draft.token),
             "version" to JsonPrimitive(draft.version),
-            "say" to JsonPrimitive("Draft to ${said.joinToString("; ")}: '$text'${replaced(sharing.size - 1)}"),
+            "say" to JsonPrimitive(
+                "Draft to ${said.joinToString("; ")}: '$text'${replaced(sharing.size - 1)} ${SmsSend.WAIT_FOR_ANSWER}",
+            ),
         )
     }
 
