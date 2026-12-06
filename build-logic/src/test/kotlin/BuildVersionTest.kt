@@ -44,6 +44,13 @@ class BuildVersionTest {
     }
 
     @Test
+    fun `asking whether anything changed never locks or rewrites the owner's git index`() {
+        // Plain `git status` may refresh .git/index and take index.lock, and so clash with the
+        // owner's own git command while the build is configured (#214, f1).
+        assertEquals(listOf("--no-optional-locks", "status", "--porcelain"), BuildVersion.STATUS)
+    }
+
+    @Test
     fun `an answer git did not give is read as unknown, never as a number it made up`() {
         assertEquals(
             BuildVersion.Git(count = null, sha = null, dirty = false, shallow = false),

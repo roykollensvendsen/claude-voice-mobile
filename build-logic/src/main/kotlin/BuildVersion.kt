@@ -26,6 +26,13 @@ object BuildVersion {
         return "$BASE+$commit (${plugins.joinToString(",")})"
     }
 
+    /**
+     * The question whose answer says whether anything is not yet committed, new untracked files
+     * included. It takes no optional lock, so configuring the build never rewrites `.git/index` or
+     * takes `index.lock` while the owner runs git.
+     */
+    val STATUS = listOf("--no-optional-locks", "status", "--porcelain")
+
     /** Reads git's answers: `rev-list --count`, `rev-parse --short`, `--is-shallow-repository`, `status --porcelain`. */
     fun read(count: String?, sha: String?, shallow: String?, status: String?): Git = Git(
         count = count?.trim()?.toIntOrNull(),
@@ -51,7 +58,7 @@ abstract class GitFacts : ValueSource<BuildVersion.Git, GitFacts.Params> {
         count = git("rev-list", "--count", "HEAD"),
         sha = git("rev-parse", "--short=7", "HEAD"),
         shallow = git("rev-parse", "--is-shallow-repository"),
-        status = git("status", "--porcelain"),
+        status = git(*BuildVersion.STATUS.toTypedArray()),
     )
 
     // Null when git is missing or fails, so the version says unknown rather than the build failing.
