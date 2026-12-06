@@ -22,6 +22,7 @@ class SmsSendTest {
         send = { (to, text) -> sent += to to text },
         failed = {},
         tokens = { "t1" },
+        mobiles = MadeUp.MOBILES,
     )
 
     private fun call(tool: String, arguments: String) =
@@ -57,6 +58,13 @@ class SmsSendTest {
     fun `the read-back stops before the sentence, so the voice never reads it to the owner`() {
         val request = SmsSend.TOOLS.single { it.name == SmsSend.REQUEST }
         assertTrue(request.description.contains("Read a draft's say back to the owner word for word, up to its last sentence,"))
+    }
+
+    @Test
+    fun `the request tells the voice where texts may go and that a draft runs out (#154)`() {
+        val request = SmsSend.TOOLS.single { it.name == SmsSend.REQUEST }
+        assertTrue(request.description.contains("Texts go only to mobile numbers in the SIM's own country."))
+        assertTrue(request.description.contains("A draft runs out 15 minutes after its last change."))
     }
 
     @Test

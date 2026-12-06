@@ -49,6 +49,7 @@ class SeveralRecipientsTest {
             },
             failed = { failures += it },
             tokens = { "t${++next}" },
+            mobiles = MadeUp.MOBILES,
         )
         val recipients = Recipients(clock, tokens = { "p${++next}" }) { matches ->
             lookups += 1
@@ -207,6 +208,7 @@ class SeveralRecipientsTest {
             },
             failed = {},
             tokens = { "t1" },
+            mobiles = MadeUp.MOBILES,
         )
         drafted = outbox.request(listOf(a, b), "Kommer")
         outbox.confirm(token(drafted!!), 1)

@@ -23,7 +23,7 @@ class OutboxTest {
     private val other = "+4700000002"
 
     /** A clock at 08.30 Oslo time, and a timer that runs only when the test says so. */
-    private inner class Phone(delay: Duration = Outbox.DEFAULT_DELAY) {
+    private inner class Phone(delay: Duration = Outbox.DEFAULT_DELAY, mobiles: Mobiles = MadeUp.MOBILES) {
         var now: Instant = Instant.parse("2026-11-21T07:30:00Z")
         val timers = mutableListOf<Pair<Duration, Runnable>>()
         val sent = mutableListOf<Pair<String, String>>()
@@ -45,6 +45,7 @@ class OutboxTest {
             },
             failed = { failures += it },
             tokens = { "t${++next}" },
+            mobiles = mobiles,
             delay = delay,
         )
 
@@ -160,6 +161,7 @@ class OutboxTest {
                 send = { _ -> sent.incrementAndGet() },
                 failed = {},
                 tokens = { "t" },
+                mobiles = MadeUp.MOBILES,
             )
             outbox.confirm(token(outbox.request(to, "Hei")), 1)
             val start = CyclicBarrier(2)
@@ -237,7 +239,7 @@ class OutboxTest {
     @Test
     fun `the phone's outbox gives each draft a token no one can guess, and arms a real timer stop still beats`() {
         val sent = mutableListOf<String>()
-        val outbox = Outbox.onThePhone(send = { (number) -> sent += number }, failed = {})
+        val outbox = Outbox.onThePhone(send = { (number) -> sent += number }, failed = {}, mobiles = MadeUp.MOBILES)
         val first = outbox.request(to, "Hei")
         val second = outbox.request(other, "Hei")
         assertTrue(token(first) != token(second))
@@ -286,8 +288,11 @@ class OutboxTest {
         assertEquals(Limits.RATE_LIMITED, code(reply))
         assertEquals("Not sent: that's 10 texts in the last hour; try again after 09.30.", say(reply))
         assertEquals(10, phone.timers.size)
+        // An hour on, the limit has lifted; the waiting draft has lapsed, so it is asked for again (#154).
         phone.now = phone.now.plus(Duration.ofHours(1))
-        assertTrue(say(phone.outbox.confirm(token(waiting), 1)).startsWith("Sending to"))
+        assertEquals(LAPSED, say(phone.outbox.confirm(token(waiting), 1)))
+        val again = phone.outbox.request(number(10), "Hei")
+        assertTrue(say(phone.outbox.confirm(token(again), 1)).startsWith("Sending to"))
     }
 
     @Test
@@ -317,7 +322,110 @@ class OutboxTest {
         assertEquals(1, version(phone.outbox.request(to, "Hei igjen")))
     }
 
+    // A draft lapses 15 minutes after its last change, so an old one cannot be confirmed by
+    // mistake later (ADR-CVM-010, #154).
+
+    @Test
+    fun `a draft confirmed just under 15 minutes after it was made still goes`() {
+        val phone = Phone()
+        val drafted = phone.outbox.request(to, "Kommer")
+        phone.now = phone.now.plus(Duration.ofMinutes(15).minusSeconds(1))
+        assertEquals(
+            "Sending to $to in 10 seconds. Say stop to cancel. I can't yet confirm delivery.",
+            say(phone.outbox.confirm(token(drafted), 1)),
+        )
+        phone.fire()
+        assertEquals(listOf(to to "Kommer"), phone.sent)
+    }
+
+    @Test
+    fun `a draft 15 minutes after its last change has lapsed, and a yes to it sends nothing`() {
+        val phone = Phone()
+        val drafted = phone.outbox.request(to, "Kommer")
+        phone.now = phone.now.plus(Duration.ofMinutes(15))
+        val refused = phone.outbox.confirm(token(drafted), 1)
+        assertEquals(LAPSED, say(refused))
+        assertEquals(Outbox.NO_DRAFT, code(refused))
+        assertTrue(phone.sent.isEmpty() && phone.timers.isEmpty())
+    }
+
+    @Test
+    fun `a new version starts the 15 minutes again`() {
+        val phone = Phone()
+        val first = phone.outbox.request(to, "Kommer")
+        phone.now = phone.now.plus(Duration.ofMinutes(10))
+        phone.outbox.request(to, "Kommer straks")
+        phone.now = phone.now.plus(Duration.ofMinutes(15).minusSeconds(1))
+        assertTrue(phone.outbox.confirm(token(first), 2) is Reply.Answer)
+    }
+
+    @Test
+    fun `the 15 minutes count from the last change, not from the first`() {
+        val phone = Phone()
+        val first = phone.outbox.request(to, "Kommer")
+        phone.now = phone.now.plus(Duration.ofMinutes(10))
+        phone.outbox.request(to, "Kommer straks")
+        phone.now = phone.now.plus(Duration.ofMinutes(15))
+        assertEquals(LAPSED, say(phone.outbox.confirm(token(first), 2)))
+    }
+
+    @Test
+    fun `a request after a draft lapsed makes a new draft, and the lapsed one stays refused`() {
+        val phone = Phone()
+        val old = phone.outbox.request(to, "Kommer")
+        phone.now = phone.now.plus(Duration.ofMinutes(20))
+        val fresh = phone.outbox.request(to, "Kommer likevel")
+        assertEquals(1, version(fresh))
+        assertTrue(token(fresh) != token(old))
+        assertEquals("Draft to $to: 'Kommer likevel' ${SmsSend.WAIT_FOR_ANSWER}", say(fresh))
+        assertEquals(LAPSED, say(phone.outbox.confirm(token(old), 1)))
+        assertTrue(phone.outbox.confirm(token(fresh), 1) is Reply.Answer)
+    }
+
+    @Test
+    fun `a stop for a lapsed draft says it ran out, and nothing was sent`() {
+        val phone = Phone()
+        val drafted = phone.outbox.request(to, "Kommer")
+        phone.now = phone.now.plus(Duration.ofMinutes(15))
+        val stop = phone.outbox.cancel(token(drafted))
+        assertEquals(LAPSED, say(stop))
+        assertEquals(Outbox.NO_DRAFT, code(stop))
+        assertTrue(phone.sent.isEmpty())
+    }
+
+    @Test
+    fun `a text already confirmed never lapses, even when its delay ends past the 15 minutes`() {
+        val phone = Phone()
+        val drafted = phone.outbox.request(to, "Kommer")
+        phone.now = phone.now.plus(Duration.ofMinutes(14))
+        phone.outbox.confirm(token(drafted), 1)
+        phone.now = phone.now.plus(Duration.ofMinutes(5))
+        phone.fire()
+        assertEquals(listOf(to to "Kommer"), phone.sent)
+    }
+
+    // A text goes only to a mobile number in the SIM's own country (ADR-CVM-010, #154).
+
+    @Test
+    fun `a number the SIM's country does not allow is refused before anything is drafted`() {
+        val phone = Phone(mobiles = Mobiles(mapOf("NO" to Regex("\\+4700000001"))) { "NO" })
+        val refused = phone.outbox.request(listOf(to, other), "Kommer")
+        assertEquals(Outbox.INVALID_RECIPIENT, code(refused))
+        assertTrue(say(refused).contains(other) && !say(refused).contains(to))
+        assertEquals(Outbox.NO_DRAFT, code(phone.outbox.confirm("t1", 1)))
+    }
+
+    @Test
+    fun `a request that is not a number at all keeps its own answer`() {
+        val phone = Phone(mobiles = Mobiles(emptyMap()) { null })
+        assertEquals(
+            "A text goes to one number in full international form, such as +4700000001.",
+            say(phone.outbox.request("12", "Kommer")),
+        )
+    }
+
     private companion object {
         const val RACES = 200
+        const val LAPSED = "That draft ran out 15 minutes after its last change, unsent; make a new request."
     }
 }

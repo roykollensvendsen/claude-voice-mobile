@@ -62,6 +62,7 @@ class OutboxJournalTest {
             },
             failed = { failures += it },
             tokens = { "t-${++drafts}" },
+            mobiles = MadeUp.MOBILES,
             tracking = Tracking(journal, { subscribed }, { permitted }, { failures += it }),
         )
 
@@ -106,6 +107,7 @@ class OutboxJournalTest {
             send = { handed += it },
             failed = {},
             tokens = { "t-1" },
+            mobiles = MadeUp.MOBILES,
             tracking = Tracking(null, { true }, { true }, {}),
         )
         outbox.request(kari, "Kommer om ti")

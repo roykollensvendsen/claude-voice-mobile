@@ -52,6 +52,7 @@ class Outbox(
     private val send: (Handover) -> Unit,
     private val failed: (String) -> Unit,
     private val tokens: () -> String,
+    private val mobiles: Mobiles,
     private val delay: Duration = DEFAULT_DELAY,
     private val tracking: Tracking? = null,
 ) {
@@ -67,6 +68,9 @@ class Outbox(
         /** Failed before Android had it, as [say] tells; it still counts, as any failed text does. */
         data class Unsent(val say: String) : State
         data object Stopped : State
+
+        /** Held unconfirmed for [LAPSE] after its last change: never sent, never counted (#154). */
+        data object Lapsed : State
     }
 
     private class Draft(
@@ -75,6 +79,8 @@ class Outbox(
         @JvmField var text: String, // read only inside the draft, so it needs no getter
         var version: Int,
         var state: State,
+        /** When it was made or last given a new version; it lapses [LAPSE] after that. */
+        var changed: Instant,
     ) {
         /** How the read-back named each recipient: the number, or the contact's name and the number. */
         @JvmField // read only inside the draft, so it needs no getter
@@ -137,6 +143,7 @@ class Outbox(
      */
     @Synchronized
     fun request(to: List<String>, text: String, recipients: Recipients? = null): Reply {
+        lapse(drafts.values, clock.instant())
         val refused = refusal(text)
         // A refused text still closes the open choices, so no later pick lands on them.
         if (refused != null) recipients?.close()
@@ -148,10 +155,11 @@ class Outbox(
 
     private fun numbered(to: List<Recipients.Resolved.To>, text: String, recipients: Recipients?): Reply {
         val numbers = to.map { it.number }
-        val wrong = numbers.filterNot(E164::matches)
+        if (numbers.filterNot(E164::matches).isNotEmpty()) return Reply.Refused(NOT_A_NUMBER, INVALID_RECIPIENT)
+        val outside = mobiles.refusal(numbers)
         val blocked = Limits.group(counted(), numbers, clock.instant()).refused("Not drafted", clock.zone)
         return when {
-            wrong.isNotEmpty() -> Reply.Refused(NOT_A_NUMBER, INVALID_RECIPIENT)
+            outside != null -> outside
             blocked != null -> blocked
             else -> drafted(numbers, to.map(::named), to.map { readBack(it, recipients) }, text)
         }
@@ -169,7 +177,8 @@ class Outbox(
             this.to = to
             this.text = text
             version += 1
-        } ?: Draft(tokens(), to, text, 1, State.Held).also { drafts[it.token] = it }
+            changed = clock.instant()
+        } ?: Draft(tokens(), to, text, 1, State.Held, clock.instant()).also { drafts[it.token] = it }
         draft.named = named
         return answer(
             "token" to JsonPrimitive(draft.token),
@@ -183,10 +192,11 @@ class Outbox(
     /** Arms the timer for the stored text of [version], which must be the latest one. */
     @Synchronized
     fun confirm(token: String, version: Int): Reply {
+        lapse(drafts.values, clock.instant())
         val draft = drafts[token]?.takeIf { it.state == State.Held }
         val blocked = draft?.let { Limits.group(counted(), it.to, clock.instant()).refused("Not sent", clock.zone) }
         return when {
-            draft == null -> Reply.Refused(NO_SUCH, NO_DRAFT)
+            draft == null -> missing(drafts[token])
             version != draft.version -> Reply.Refused(CHANGED, STALE_VERSION)
             blocked != null -> blocked
             else -> armed(draft)
@@ -209,6 +219,7 @@ class Outbox(
     /** Stops an armed or held draft; after the timer, says when it was handed to the phone. */
     @Synchronized
     fun cancel(token: String): Reply {
+        lapse(drafts.values, clock.instant())
         val draft = drafts[token] ?: return Reply.Refused(NO_SUCH, NO_DRAFT)
         return when (val state = draft.state) {
             State.Held, State.Armed -> {
@@ -217,9 +228,10 @@ class Outbox(
             }
             is State.Handed -> answer("say" to JsonPrimitive(tooLate(draft, state.at.atZone(clock.zone))))
             is State.Unsent -> answer("say" to JsonPrimitive(state.say))
-            State.Stopped -> Reply.Refused(NO_SUCH, NO_DRAFT)
+            State.Lapsed, State.Stopped -> missing(draft)
         }
     }
+
 
     /** The sends that count toward the limits, one per recipient: armed or handed to the phone, never stopped. */
     private fun counted(): List<Counted> = drafts.values.filter { it.state != State.Stopped }.flatMap { draft ->
@@ -239,6 +251,15 @@ class Outbox(
     private fun answer(vararg pairs: Pair<String, JsonPrimitive>) = Reply.Answer(JsonObject(mapOf(*pairs)))
 
     companion object {
+        /** Every held draft [LAPSE] past its last change lapses, before any call reads the drafts (#154). */
+        private fun lapse(drafts: Collection<Draft>, now: Instant) =
+            drafts.filter { it.state == State.Held && !now.isBefore(it.changed.plus(LAPSE)) }
+                .forEach { it.state = State.Lapsed }
+
+        /** The answer for a token with no draft waiting: one that lapsed says so, any other is no such draft. */
+        private fun missing(draft: Draft?) =
+            Reply.Refused(if (draft?.state == State.Lapsed) LAPSED else NO_SUCH, NO_DRAFT)
+
         /** What an armed text became when its delay ended, at [at]. */
         private fun after(go: Tracking.Go, at: Instant): State = when (go) {
             Tracking.Go.SEND -> State.Handed(at)
@@ -288,7 +309,12 @@ class Outbox(
          * tokens no one can guess. [send] and [failed] are the phone's radio and log, and [tracking]
          * keeps how each confirmed text ends.
          */
-        fun onThePhone(send: (Handover) -> Unit, failed: (String) -> Unit, tracking: Tracking? = null): Outbox {
+        fun onThePhone(
+            send: (Handover) -> Unit,
+            failed: (String) -> Unit,
+            mobiles: Mobiles,
+            tracking: Tracking? = null,
+        ): Outbox {
             val timer = Executors.newSingleThreadScheduledExecutor()
             return Outbox(
                 clock = Clock.systemDefaultZone(),
@@ -296,12 +322,16 @@ class Outbox(
                 send = send,
                 failed = failed,
                 tokens = { UUID.randomUUID().toString() },
+                mobiles = mobiles,
                 tracking = tracking,
             )
         }
 
         val DEFAULT_DELAY: Duration = Duration.ofSeconds(10)
         val FLOOR: Duration = Duration.ofSeconds(5)
+
+        /** How long a draft waits for the owner's yes after its last change (ADR-CVM-010, #154). */
+        val LAPSE: Duration = Duration.ofMinutes(15)
         const val STALE_VERSION = "stale_version"
         const val NO_DRAFT = "no_draft"
         const val INVALID_RECIPIENT = "invalid_recipient"
@@ -321,6 +351,7 @@ class Outbox(
             "The phone could not save the send, so nothing was sent. Free some storage or restart the app, " +
                 "then say yes again."
         private const val CHANGED = "It changed; read it back first."
+        private const val LAPSED = "That draft ran out 15 minutes after its last change, unsent; make a new request."
         private const val NO_SUCH = "There is no draft by that token waiting; make a new request."
         private const val NOT_A_NUMBER = "A text goes to one number in full international form, such as +4700000001."
         private const val EMPTY = "The text is empty; say what it should say."

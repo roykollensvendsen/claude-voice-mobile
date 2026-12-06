@@ -1,0 +1,35 @@
+# Red run: a draft lapses after 15 minutes, and texts go only to mobile numbers in the SIM's country (#154)
+
+The tests were written first. The outbox took the new table of allowed numbers but did nothing with
+it, nothing lapsed, and the table itself was a stub that allowed every number and held no country.
+
+    MobilesTest > Norway is the only country in the table() FAILED
+    MobilesTest > a foreign number is refused, even a mobile one() FAILED
+    MobilesTest > a SIM whose country has no table, or no country, refuses every send() FAILED
+    MobilesTest > a Norwegian number outside the mobile ranges is refused, and named() FAILED
+    MobilesTest > the SIM's country is read when asked, so a changed SIM counts at once() FAILED
+    MobilesTest > a group with one number not allowed is refused whole, naming each such number() FAILED
+    OutboxTest > a request after a draft lapsed makes a new draft, and the lapsed one stays refused() FAILED
+    OutboxTest > a stop for a lapsed draft says it ran out, and nothing was sent() FAILED
+    OutboxTest > a draft 15 minutes after its last change has lapsed, and a yes to it sends nothing() FAILED
+    OutboxTest > a number the SIM's country does not allow is refused before anything is drafted() FAILED
+    OutboxTest > the 15 minutes count from the last change, not from the first() FAILED
+    284 tests completed, 11 failed
+
+Five new tests passed against the stub, as they should. They guard the other side: a draft just
+under 15 minutes old still goes, a new version starts the 15 minutes again, a confirmed text
+never lapses, a Norwegian mobile number is allowed, and a request that is no number at all keeps
+its own answer.
+
+The description test came after, against the request's description as it was:
+
+    SmsSendTest > the request tells the voice where texts may go and that a draft runs out (#154)() FAILED
+    285 tests completed, 1 failed
+
+One old test changed. It held a draft for an hour and then confirmed it. That draft has now
+lapsed, so the test confirms a fresh request once the limit has lifted, and checks that the old
+draft is refused.
+
+Every test before this one uses the made-up +47 00 range, which the phone's real table refuses.
+They now run against a table of their own, MadeUp.MOBILES, so no test needs a number that could
+be someone's. MobilesTest checks the real table against shapes of one repeated digit, never sent.

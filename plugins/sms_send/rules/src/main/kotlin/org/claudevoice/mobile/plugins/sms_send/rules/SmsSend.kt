@@ -66,7 +66,8 @@ object SmsSend {
                 "instead of a draft: read them to the owner, then call again with the same to and their chosen " +
                 "pick in place of that name. Read a draft's say back to the owner word for word, up to its last " +
                 "sentence, then confirm only after their spoken yes; one yes, one undo delay and one cancel " +
-                "cover everyone in it. A number " +
+                "cover everyone in it. Texts go only to mobile numbers in the SIM's own country. A draft runs " +
+                "out 15 minutes after its last change. A number " +
                 "may be marked not in the contacts or never texted before. The never-texted mark needs the app to " +
                 "read texts; without that it is left out. $WAIT_FOR_ANSWER",
             schema(
