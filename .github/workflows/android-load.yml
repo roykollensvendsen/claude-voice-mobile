@@ -18,15 +18,10 @@ permissions:
 jobs:
   load:
     runs-on: ubuntu-latest
-    # Only to open or comment on the issue below when a run fails; nothing else is written.
-    permissions:
-      contents: read
-      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The job's token may write issues; kept out of .git/config, Gradle and its plugins never see it.
-          persist-credentials: false
+          persist-credentials: false   # nothing here pushes, so the token stays out of .git/config
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
@@ -50,14 +45,22 @@ jobs:
           target: google_apis
           arch: x86_64
           script: ./gradlew -PcvPlugins=all :app:connectedDebugAndroidTest --console=plain
-      # GitHub mails a failed scheduled run only to whoever last edited its schedule, so a red
-      # run at night or on main says so in an issue (ADR-CVM-012). A run by hand has a watcher.
-      - name: Open an issue when it fails
-        if: failure() && github.event_name != 'workflow_dispatch'
+
+  # GitHub mails a failed scheduled run only to whoever last edited its schedule, so a red run at
+  # night or on main says so in an issue (ADR-CVM-012). A run by hand has a watcher. Its own job,
+  # so only this one holds a token that may write issues, and it runs no action of anyone else's.
+  notify:
+    needs: load
+    if: failure() && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue, or comment on the open one
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: "The nightly Android load check failed"
+          TITLE: "The Android load check failed on main"
         run: |
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$open" ]; then
