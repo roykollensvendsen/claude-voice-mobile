@@ -18,6 +18,10 @@ permissions:
 jobs:
   load:
     runs-on: ubuntu-latest
+    # Only to open or comment on the issue below when a run fails; nothing else is written.
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
@@ -43,3 +47,18 @@ jobs:
           target: google_apis
           arch: x86_64
           script: ./gradlew -PcvPlugins=all :app:connectedDebugAndroidTest --console=plain
+      # GitHub mails a failed scheduled run only to whoever last edited its schedule, so a red
+      # run at night or on main says so in an issue (ADR-CVM-012). A run by hand has a watcher.
+      - name: Open an issue when it fails
+        if: failure() && github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: "A class of ours does not load on Android"
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "It failed again, on $GITHUB_SHA: $RUN"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "The android-load run on $GITHUB_SHA failed (ADR-CVM-012): $RUN. Its log names each class Android refused to load."
+          fi

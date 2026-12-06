@@ -24,6 +24,10 @@ class EveryClassLoadsTest {
         @Suppress("DEPRECATION")
         val names = DexFile(app.packageCodePath).entries().toList().filter { it.startsWith(OURS) }
         assertTrue("the list of classes is wrong, not the code: $names", "$OURS.app.App" in names)
+        // App sits in the first dex file; each plugin's Entry may sit in another. A dex file left out
+        // of the list would hide its classes, so every plugin this build picked must be found.
+        val unlisted = BUILT_PLUGINS.map { (plugin) -> "$OURS.plugins.$plugin.Entry" }.filterNot { it in names }
+        assertEquals("these plugins' classes are missing from the list", emptyList<String>(), unlisted)
         val refused = names.mapNotNull { name -> refusal(name, app.classLoader) }
         assertEquals(emptyList<String>(), refused)
     }
