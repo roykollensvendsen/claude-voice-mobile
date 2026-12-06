@@ -3,6 +3,7 @@ package org.claudevoice.mobile.plugins.sms_send
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.telephony.TelephonyManager
 import android.util.Log
 import org.claudevoice.mobile.capabilities.fsync.Fsync
@@ -22,6 +23,7 @@ import org.claudevoice.mobile.plugins.sms_send.rules.Tracking
 import java.io.File
 import java.io.IOException
 import java.time.Clock
+import java.time.Duration
 import java.util.Locale
 
 /**
@@ -59,7 +61,14 @@ object Entry {
         // A text goes only to a mobile number in the SIM's own country: the SIM's alone, never the
         // phone's region, since a wrong guess here would let a foreign number through (#154).
         val mobiles = Mobiles.onThePhone { Countries.chosen(telephony?.simCountryIso, null) }
-        val outbox = Outbox.onThePhone(send = radio::send, failed = log, mobiles = mobiles, tracking = tracking)
+        val outbox = Outbox.onThePhone(
+            send = radio::send,
+            failed = log,
+            mobiles = mobiles,
+            // Counts while the phone sleeps and never goes back, whatever the clock is set to (#226).
+            elapsed = { Duration.ofNanos(SystemClock.elapsedRealtimeNanos()) },
+            tracking = tracking,
+        )
         // The SIM's country, else the phone's region; never the network's, which roams (Countries).
         val country = { Countries.chosen(telephony?.simCountryIso, Locale.getDefault().country) }
         val contacts = Contacts.on(app, country)

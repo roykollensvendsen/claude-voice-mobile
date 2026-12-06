@@ -244,7 +244,9 @@ is bound to the E.164 number, a hash of the text and the version.
 **What may be drafted.** Anything else is refused, with the reason:
 
 - only a full mobile number in the SIM's own country, which the owner has sent
-  a message to before, found in the sent box through `smsstore`. Both numbers
+  a message to before, found in the sent box through `smsstore`. The owner parked
+  that last part: a number never texted before is marked in the read-back, not
+  refused, as "Texted before" says. Both numbers
   are compared in E.164, so a number with and without its country prefix still
   matches. Short codes, premium and shared-cost numbers, foreign numbers and a
   number seen only in a received message all fail. The mobile ranges come
@@ -594,6 +596,14 @@ no text. The SIM's country is read on every request, never the phone's region
 setting. A yes to a lapsed draft is refused and sends nothing. A new request to
 the same recipient makes a new draft, with a new token. A confirmed text never
 lapses. One draft per recipient comes with several recipients, as above.
+
+**Built since (#226):** the 15 minutes count in the phone's time since it
+started, sleep included, so setting the clock back or forward neither stretches
+nor shortens them. A draft that is done, whether it ran out, was stopped or was
+handed to the phone, is forgotten a day after its last change or yes, and then
+answers as no such draft. A day is the longest any limit counts a send, and the
+day is measured on the same clock as the limits, so forgetting never changes a
+count. A text whose timer has not yet run is never forgotten.
 
 ## Consequences
 

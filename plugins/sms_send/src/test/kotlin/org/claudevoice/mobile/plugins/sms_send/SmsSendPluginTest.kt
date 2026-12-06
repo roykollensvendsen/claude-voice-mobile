@@ -31,7 +31,8 @@ class SmsSendPluginTest {
         send = { _ -> },
         failed = {},
         tokens = { "t1" },
-        // The made-up +47 00 range no one is given, on a Norwegian SIM.
+        // The made-up +47 00 range no one is given, on a Norwegian SIM: the rules' MadeUp.MOBILES,
+        // written out again because this module's tests cannot see the rules' test classes (#226).
         mobiles = Mobiles(mapOf("NO" to Regex("\\+4700[0-9]{6}"))) { "NO" },
     )
     // A made-up contact, with a number in the +47 00 range no one is given.

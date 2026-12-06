@@ -134,6 +134,9 @@ object Limits {
 
     private class Rule(val most: Int, val window: Duration, val recipient: Boolean, val words: String)
 
+    /** The longest a limit counts a send; a send must be kept at least this long (#226). */
+    val LONGEST: Duration = RULES.maxOf { it.window }
+
     /** Why [text] may not be drafted, in words the owner hears, or null when it may. */
     fun text(text: String): String? {
         val length = text.codePointCount(0, text.length)
