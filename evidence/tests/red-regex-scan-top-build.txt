@@ -1,0 +1,11 @@
+# Red run: the Android-regex scan stays out of a build folder at the top (#221, quality f1)
+
+The test was given a source under a build folder at the top of the tree, where CONTRIBUTING.md
+keeps a fresh Gradle home, and run against the scan as #221 left it. The scan found it.
+
+    FAILED tests/test_android_regex.py::test_the_scan_reads_java_sources_too_and_never_build_output
+    AssertionError: Left contains one more item: 'build/home/src/main/kotlin/Cached.kt'
+    1 failed, 2 passed in 0.77s
+
+After the change the scan never walks into a build or hidden folder. It finds the same 98 files
+as `git ls-files "*/src/main/*.kt" "*/src/main/*.java"`, and the file's tests take 0.05 s.

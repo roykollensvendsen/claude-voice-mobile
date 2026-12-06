@@ -6,6 +6,7 @@ off the phone and then throws the first time the phone loads the class. That is 
 the first run of the text-message receiver on a phone crashed and lost its message.
 """
 
+import os
 import pathlib
 import re
 
@@ -14,9 +15,18 @@ REFUSED = re.compile(r"\(\?[a-zA-Z]*U[a-zA-Z]*[):]|UNICODE_CHARACTER_CLASS")
 
 
 def _main_sources(root: pathlib.Path = ROOT) -> list[pathlib.Path]:
-    # Kotlin and Java alike: both reach Android's ICU engine on the phone (#149).
-    found = [p for suffix in ("kt", "java") for p in root.glob(f"**/src/main/**/*.{suffix}")]
-    return sorted(p for p in found if "/build/" not in p.relative_to(root).as_posix())
+    """Kotlin and Java under any src/main: both reach Android's ICU engine on the phone (#149).
+
+    The walk never enters a build folder, at the top or in a module, nor a hidden one such as
+    .git or .venv: nothing there ships, and a fresh Gradle home under build/ is large.
+    """
+    found = []
+    for folder, children, files in os.walk(root):
+        children[:] = [c for c in children if c != "build" and not c.startswith(".")]
+        parts = pathlib.Path(folder).relative_to(root).parts
+        if any(parts[i : i + 2] == ("src", "main") for i in range(len(parts))):
+            found += [pathlib.Path(folder) / f for f in files if f.endswith((".kt", ".java"))]
+    return sorted(found)
 
 
 def test_no_code_on_the_phone_uses_a_flag_android_refuses() -> None:
@@ -37,7 +47,9 @@ def test_the_check_finds_the_flag_in_its_forms() -> None:
 
 def test_the_scan_reads_java_sources_too_and_never_build_output(tmp_path: pathlib.Path) -> None:
     # Java on the phone goes through the same ICU engine, so a Java source is scanned too (#149).
-    for name in ["a/src/main/kotlin/K.kt", "a/src/main/java/J.java", "a/build/src/main/java/Gen.java"]:
+    names = ["a/src/main/kotlin/K.kt", "a/src/main/java/J.java", "a/build/src/main/java/Gen.java"]
+    # A build folder at the top too, where a fresh Gradle home is kept (CONTRIBUTING.md).
+    for name in [*names, "build/home/src/main/kotlin/Cached.kt"]:
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text("", encoding="utf-8")
     found = [p.relative_to(tmp_path).as_posix() for p in _main_sources(tmp_path)]
