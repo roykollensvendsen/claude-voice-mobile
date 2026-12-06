@@ -50,7 +50,7 @@ read the diff before committing it:
 
 <!-- not run: it runs the whole gate and the mutation runs -->
 ```
-GRADLE_USER_HOME=build/fresh-gradle-home ./gradlew -PcvPlugins=all --write-verification-metadata sha256 check koverXmlReport detektMeasure checkLayers lintDebug :core:pitest :plugin-api:pitest :plugins:sms:rules:pitest :plugins:sms_send:rules:pitest
+GRADLE_USER_HOME=build/fresh-gradle-home ./gradlew -PcvPlugins=all --write-verification-metadata sha256 check :app:assembleDebugAndroidTest koverXmlReport detektMeasure checkLayers lintDebug :core:pitest :plugin-api:pitest :plugins:sms:rules:pitest :plugins:sms_send:rules:pitest
 ```
 
 Run them after the last edit, not before it. A file edited after the format

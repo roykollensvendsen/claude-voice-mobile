@@ -1,0 +1,45 @@
+name: android-load
+
+# ADR-CVM-012: every class of the app's own is loaded once on an Android emulator, so a class
+# Android refuses to load, as #147's regex flag was, shows red here before it reaches a phone.
+# Heavy, so not on pull requests: at night, on each push to main, and by hand. Not a required
+# check. Run it by hand from the Actions tab, or locally with an emulator running:
+# ./gradlew -PcvPlugins=all :app:connectedDebugAndroidTest
+on:
+  schedule:
+    - cron: "41 2 * * *"   # every night, 02:41 UTC
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # The runner's KVM device is closed to its user by default; the emulator needs it to run fast.
+      - name: Open KVM to the runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # Built first, so the emulator's time goes to the test alone.
+      - name: Build the app and its test, with every plugin
+        run: ./gradlew -PcvPlugins=all :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
+      # The commit is the one the annotated tag v2.38.0 points to upstream, checked 2026-12-06
+      # (ADR-CVM-012). Apache-2.0. The action bounds its own wait for the emulator to start.
+      - name: Load every class of ours on Android 15
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: ./gradlew -PcvPlugins=all :app:connectedDebugAndroidTest --console=plain

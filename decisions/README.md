@@ -40,6 +40,7 @@ decision nobody writes down.
 | [ADR-CVM-009](ADR-CVM-009-how-the-phone-knows-its-hub.md) | How the phone knows its hub: the address and key kept at pairing, checked on every request | Decided |
 | [ADR-CVM-010](ADR-CVM-010-reading-and-sending-text-messages.md) | Reading and sending text messages: a masked queue the hub pulls, and drafts with an undo delay | Proposed |
 | [ADR-CVM-011](ADR-CVM-011-saying-what-the-phone-allows-now.md) | Saying what the phone allows now: an `access` state per use, read fresh, never asking | Proposed |
+| [ADR-CVM-012](ADR-CVM-012-loading-every-class-on-an-emulator.md) | Loading every class of ours on an Android emulator, at night and on main, not required | Proposed |
 
 What is deliberately left undone, and what would make each worth doing, is
 [`deferred.md`](deferred.md). A thing left undone with no trigger is a thing
