@@ -68,7 +68,7 @@ class OutboxTest {
     fun `a request keeps a draft and sends nothing, and reads it back`() {
         val phone = Phone()
         val drafted = phone.outbox.request(to, "Kommer om ti")
-        assertEquals("Draft to +4700000001: 'Kommer om ti'", say(drafted))
+        assertEquals("Draft to +4700000001: 'Kommer om ti' ${SmsSend.WAIT_FOR_ANSWER}", say(drafted))
         assertEquals(1, version(drafted))
         assertTrue(phone.sent.isEmpty() && phone.timers.isEmpty())
     }

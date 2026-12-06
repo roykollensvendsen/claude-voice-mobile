@@ -84,7 +84,8 @@ class RecipientsTest {
         val content = choices(phone.recipients.resolve("Kari"))
         assertEquals(5, picks(content).size)
         assertTrue(
-            content.getValue("say").jsonPrimitive.content.endsWith("5: Kari 5, mobile ending 25. And more match; say the full name."),
+            content.getValue("say").jsonPrimitive.content
+                .endsWith("5: Kari 5, mobile ending 25. And more match; say the full name. ${SmsSend.WAIT_FOR_ANSWER}"),
         )
     }
 
@@ -106,7 +107,8 @@ class RecipientsTest {
             items.map { it.getValue("say").jsonPrimitive.content },
         )
         assertEquals(
-            "Which one? 1: Kari Nordmann, mobile ending 12; 2: Kari Nordmann, home ending 34.",
+            "Which one? 1: Kari Nordmann, mobile ending 12; 2: Kari Nordmann, home ending 34. " +
+                "After reading the question aloud, end your turn at once. Say nothing else until the owner answers.",
             content.getValue("say").jsonPrimitive.content,
         )
         for (contact in listOf(kari, kariHome)) {

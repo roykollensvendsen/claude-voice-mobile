@@ -16,6 +16,7 @@ import org.claudevoice.mobile.plugins.sms_send.rules.Journal
 import org.claudevoice.mobile.plugins.sms_send.rules.PlainFile
 import org.claudevoice.mobile.plugins.sms_send.rules.Outbox
 import org.claudevoice.mobile.plugins.sms_send.rules.Recipients
+import org.claudevoice.mobile.plugins.sms_send.rules.SmsSend
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -94,13 +95,13 @@ class SmsSendPluginTest {
     @Test
     fun `an answer reaches the hub as the rules gave it`() {
         val answer = call("sms_send_request", """{"to":"+4700000001","text":"Hei"}""") as ToolResult.Answer
-        assertEquals("Draft to +4700000001: 'Hei'", answer.content["say"]!!.jsonPrimitive.content)
+        assertEquals("Draft to +4700000001: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", answer.content["say"]!!.jsonPrimitive.content)
     }
 
     @Test
     fun `a name in to is looked up among the contacts`() {
         val answer = call("sms_send_request", """{"to":"Ola","text":"Hei"}""") as ToolResult.Answer
-        assertEquals("Draft to Ola Nordmann, +4700000056: 'Hei'", answer.content["say"]!!.jsonPrimitive.content)
+        assertEquals("Draft to Ola Nordmann, +4700000056: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", answer.content["say"]!!.jsonPrimitive.content)
     }
 
     @Test

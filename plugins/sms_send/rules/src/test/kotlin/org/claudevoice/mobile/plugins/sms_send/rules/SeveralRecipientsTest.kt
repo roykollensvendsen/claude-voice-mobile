@@ -87,7 +87,7 @@ class SeveralRecipientsTest {
     fun `the read-back names every recipient with the whole number and gives the text once`() {
         val phone = Phone()
         val drafted = phone.request("Kommer", a, b, c)
-        assertEquals("Draft to +4700000001; +4700000002; +4700000003: 'Kommer'", say(drafted))
+        assertEquals("Draft to +4700000001; +4700000002; +4700000003: 'Kommer' ${SmsSend.WAIT_FOR_ANSWER}", say(drafted))
         assertEquals(1, version(drafted))
         assertTrue(phone.sent.isEmpty() && phone.timers.isEmpty())
     }
@@ -95,13 +95,13 @@ class SeveralRecipientsTest {
     @Test
     fun `a list of one behaves as the string`() {
         val phone = Phone()
-        assertEquals("Draft to +4700000001: 'Hei'", say(phone.request("Hei", a)))
+        assertEquals("Draft to +4700000001: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", say(phone.request("Hei", a)))
     }
 
     @Test
     fun `the same number twice counts once, and keeps its first place`() {
         val phone = Phone()
-        assertEquals("Draft to +4700000002; +4700000001: 'Hei'", say(phone.request("Hei", b, a, b)))
+        assertEquals("Draft to +4700000002; +4700000001: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", say(phone.request("Hei", b, a, b)))
     }
 
     @Test
@@ -109,7 +109,7 @@ class SeveralRecipientsTest {
         val phone = Phone()
         val picked = picks(phone.request("Hei", "Kari"))
         val drafted = phone.request("Hei", "Per", picked[0])
-        assertEquals("Draft to Per Hansen, +4700000090; Kari Nordmann, +4700000012: 'Hei'", say(drafted))
+        assertEquals("Draft to Per Hansen, +4700000090; Kari Nordmann, +4700000012: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", say(drafted))
     }
 
     @Test
@@ -241,7 +241,7 @@ class SeveralRecipientsTest {
         val second = phone.request("Kommer", a, b, c)
         assertEquals(token(first), token(second))
         assertEquals(2, version(second))
-        assertEquals("Draft to +4700000001; +4700000002; +4700000003: 'Kommer'", say(second))
+        assertEquals("Draft to +4700000001; +4700000002; +4700000003: 'Kommer' ${SmsSend.WAIT_FOR_ANSWER}", say(second))
         assertEquals(Outbox.STALE_VERSION, code(phone.outbox.confirm(token(first), 1)))
         phone.outbox.confirm(token(second), 2)
         phone.fire()
@@ -265,7 +265,7 @@ class SeveralRecipientsTest {
         val newer = phone.request("Hei", b)
         val joined = phone.request("Kommer", a, b)
         assertEquals(
-            "Draft to +4700000001; +4700000002: 'Kommer' (replaces 1 other held draft)",
+            "Draft to +4700000001; +4700000002: 'Kommer' (replaces 1 other held draft) ${SmsSend.WAIT_FOR_ANSWER}",
             say(joined),
         )
         assertEquals(Outbox.NO_DRAFT, code(phone.outbox.confirm(token(newer), 1)))
@@ -282,7 +282,7 @@ class SeveralRecipientsTest {
         phone.request("Hallo", c)
         val apart = phone.request("Snart", "+4700000009")
         assertEquals(
-            "Draft to +4700000001; +4700000002; +4700000003: 'Kommer' (replaces 2 other held drafts)",
+            "Draft to +4700000001; +4700000002; +4700000003: 'Kommer' (replaces 2 other held drafts) ${SmsSend.WAIT_FOR_ANSWER}",
             say(phone.request("Kommer", a, b, c)),
         )
         phone.outbox.confirm(token(apart), 1)
@@ -352,7 +352,7 @@ class SeveralRecipientsTest {
             phone.outbox.confirm(token(drafted), version(drafted))
             phone.fire()
         }
-        assertEquals("Draft to +4700000001; +4700000002: 'Hei'", say(phone.request("Hei", a, b, a)))
+        assertEquals("Draft to +4700000001; +4700000002: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", say(phone.request("Hei", a, b, a)))
     }
 
     @Test
@@ -375,7 +375,7 @@ class SeveralRecipientsTest {
         repeat(Recipients.LOOKUPS - 2) { phone.recipients.resolve("Per") }
         val picked = picks(phone.request("Hei", "Kari"))
         assertEquals(
-            "Draft to Per Hansen, +4700000090; Kari Nordmann, +4700000012: 'Hei'",
+            "Draft to Per Hansen, +4700000090; Kari Nordmann, +4700000012: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}",
             say(phone.request("Hei", "Per", picked[0])),
         )
     }
@@ -432,7 +432,7 @@ class SeveralRecipientsTest {
         assertTrue(say(second).startsWith("Which one? 1: Ola Nordmann"), say(second))
         val olaPick = picks(second)[0]
         val drafted = phone.request("Hei", kariPick, olaPick)
-        assertEquals("Draft to Kari Nordmann, +4700000012; Ola Nordmann, +4700000056: 'Hei'", say(drafted))
+        assertEquals("Draft to Kari Nordmann, +4700000012; Ola Nordmann, +4700000056: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", say(drafted))
     }
 
     @Test
@@ -454,10 +454,10 @@ class SeveralRecipientsTest {
             recipients = phone.recipients,
         )
         assertEquals(
-            "Draft to +4700000001; +4700000002: 'Hei'",
+            "Draft to +4700000001; +4700000002: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}",
             say(call("""{"to":["+4700000001","+4700000002"],"text":"Hei"}""")),
         )
-        assertEquals("Draft to +4700000003: 'Hei'", say(call("""{"to":["+4700000003"],"text":"Hei"}""")))
+        assertEquals("Draft to +4700000003: 'Hei' ${SmsSend.WAIT_FOR_ANSWER}", say(call("""{"to":["+4700000003"],"text":"Hei"}""")))
         val five = (1..5).joinToString(",") { "\"+470000000$it\"" }
         assertTrue(call("""{"to":[$five],"text":"Hei"}""") is Reply.Answer)
         val six = (1..6).joinToString(",") { "\"+470000000$it\"" }

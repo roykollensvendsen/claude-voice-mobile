@@ -50,6 +50,14 @@ object SmsSend {
         "The phone may not send text messages. Allow it in Settings, Apps, claude-voice, Permissions, SMS. " +
             "If the switch is greyed out, first choose Allow restricted settings on the app's info page."
 
+    /**
+     * The plugin standard's last sentence for a tool that asks before it acts (claude-voice
+     * docs/plugin-standard.md, #210): the request's description and every say that asks the owner
+     * something end with it, so the voice leaves the owner a moment to answer.
+     */
+    const val WAIT_FOR_ANSWER =
+        "After reading the question aloud, end your turn at once. Say nothing else until the owner answers."
+
     val TOOLS: List<ToolSpec> = listOf(
         ToolSpec(
             REQUEST,
@@ -59,7 +67,7 @@ object SmsSend {
                 "pick in place of that name. Read a draft's say back to the owner word for word, then confirm " +
                 "only after their spoken yes; one yes, one undo delay and one cancel cover everyone in it. A number " +
                 "may be marked not in the contacts or never texted before. The never-texted mark needs the app to " +
-                "read texts; without that it is left out.",
+                "read texts; without that it is left out. $WAIT_FOR_ANSWER",
             schema(
                 """"to":{"oneOf":[{"type":"string","minLength":1},""" +
                     """{"type":"array","items":{"type":"string","minLength":1},"minItems":1,""" +
