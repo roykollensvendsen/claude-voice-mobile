@@ -1,0 +1,15 @@
+# Red run: the voice stops and waits after it asks the owner (#210)
+
+The tests were run against main's code for the draft and the choices, and against a request
+description without the sentence. The constant holding the sentence was kept, so the tests
+compiled. Every test that expects the sentence failed. The two new tests pin it in the
+description and in a draft's say. The others are read-backs whose expected text now ends with it.
+
+    RecipientsTest > more matches than five are five choices, and the owner hears that more match FAILED
+    RecipientsTest > a name with several numbers answers choices, each a pick and words, never a whole number FAILED
+    SeveralRecipientsTest: 11 read-back tests FAILED
+    SmsSendTest > the request's description ends with the sentence that makes the voice wait for the owner FAILED
+    SmsSendTest > a draft's say ends with the sentence that makes the voice wait for the owner FAILED
+    SmsSendTest > a request, its confirm and the timer go through the tools to the radio FAILED
+    56 tests completed, 16 failed
+    BUILD FAILED in 11s
