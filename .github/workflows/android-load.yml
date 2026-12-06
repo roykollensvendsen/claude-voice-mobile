@@ -24,6 +24,9 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The job's token may write issues; kept out of .git/config, Gradle and its plugins never see it.
+          persist-credentials: false
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
@@ -54,11 +57,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: "A class of ours does not load on Android"
+          TITLE: "The nightly Android load check failed"
         run: |
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$open" ]; then
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "It failed again, on $GITHUB_SHA: $RUN"
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "The android-load run on $GITHUB_SHA failed (ADR-CVM-012): $RUN. Its log names each class Android refused to load."
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "The android-load run on $GITHUB_SHA failed (ADR-CVM-012): $RUN. Its log says why: a class Android refused to load is named there, and so is an emulator that would not start."
           fi
