@@ -1,0 +1,14 @@
+# Red run: a received national number is read in the SIM's country (#144)
+
+The tests were written first, against stubs in the message store: the SIM's country came back as
+given, untrimmed and in small letters, and the reader gave nothing for any number. All three new
+tests failed.
+
+    SmsStoreTest > a SIM that gives no country gives none, never a guess FAILED
+    SmsStoreTest > the reader puts the country with the number, and reads nothing without a country FAILED
+    SmsStoreTest > a received national number is read in the SIM's country, in capitals (#144) FAILED
+    9 tests completed, 3 failed
+    BUILD FAILED in 4s
+
+The receiver's wiring, which asks Android for the SIM's country and its E.164 formatter, runs only
+on a phone. It has no test here, like the store's other Android glue.

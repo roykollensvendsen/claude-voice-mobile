@@ -55,4 +55,30 @@ class SmsStoreTest {
         assertNull(SmsStore.international(" ", norwegian))
         assertNull(SmsStore.international("Bank", norwegian))
     }
+
+    @Test
+    fun `a received national number is read in the SIM's country, in capitals (#144)`() {
+        assertEquals("NO", SmsStore.simCountry(" no "))
+        assertEquals("SE", SmsStore.simCountry("SE"))
+    }
+
+    @Test
+    fun `a SIM that gives no country gives none, never a guess`() {
+        assertNull(SmsStore.simCountry(null))
+        assertNull(SmsStore.simCountry(""))
+        assertNull(SmsStore.simCountry("  "))
+    }
+
+    @Test
+    fun `the reader puts the country with the number, and reads nothing without a country`() {
+        val asked = ArrayList<Pair<String, String>>()
+        val format = { raw: String, country: String ->
+            asked += raw to country
+            "+47$raw"
+        }
+        assertEquals("+4700000021", SmsStore.reader({ "NO" }, format)("00000021"))
+        assertEquals(listOf("00000021" to "NO"), asked)
+        assertNull(SmsStore.reader({ null }, format)("00000021"))
+        assertEquals(1, asked.size)
+    }
 }

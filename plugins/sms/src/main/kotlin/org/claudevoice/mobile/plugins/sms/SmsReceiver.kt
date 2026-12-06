@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import android.util.Log
+import org.claudevoice.mobile.capabilities.smsstore.SmsStore
 import org.claudevoice.mobile.plugins.sms.rules.Arrivals
 import java.time.ZoneId
 
@@ -37,17 +38,15 @@ class SmsReceiver : BroadcastReceiver() {
     // Never logs a sender or a text: only that a message could not be saved.
     private fun keep(context: Context, parts: List<Arrivals.Part>, zone: ZoneId) {
         val inbox = SmsInbox.get(context)
+        // A national number is kept in E.164, read in the SIM's country (ADR-CVM-010, #144).
+        val toE164 = SmsStore.simReader(context)
         for (message in Arrivals.joined(parts)) {
-            val kept = inbox.receive(message.from, message.body, zone, NO_COUNTRY)
+            val kept = inbox.receive(message.from, message.body, zone, toE164)
             if (!kept) Log.w(TAG, "a new message could not be saved")
         }
     }
 
     private companion object {
         const val TAG = "sms"
-
-        // Until the phone's own store turns national numbers into E.164 (ADR-CVM-010, the next
-        // step), they are kept as their digits, still a number, as the answer allows.
-        val NO_COUNTRY: (String) -> String? = { null }
     }
 }

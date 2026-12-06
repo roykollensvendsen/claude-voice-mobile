@@ -21,4 +21,5 @@ dependencies {
     implementation(project(":plugin-api"))
     implementation(project(":plugins:sms:rules"))
     implementation(project(":capabilities:fsync"))
+    implementation(project(":capabilities:smsstore"))
 }
