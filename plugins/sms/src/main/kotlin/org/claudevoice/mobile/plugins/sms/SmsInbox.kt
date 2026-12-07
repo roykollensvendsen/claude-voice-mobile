@@ -24,6 +24,6 @@ object SmsInbox {
         shared.get {
             val file = File(context.applicationContext.noBackupFilesDir, "sms-queue")
             val queue = QueueFile(file, AesGcmSealer(KeystoreKeys), FolderSync { Fsync.folder(it) })
-            Inbox(queue, SecureChance(), Instant::now)
+            Inbox(queue, SecureChance(), now = Instant::now)
         }
 }

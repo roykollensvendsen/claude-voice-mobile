@@ -11,8 +11,16 @@ import java.time.ZoneId
  * cursor handed out are all on disk before anyone hears of them, and survive the app being killed.
  * A call that changes nothing writes nothing, since the hub polls.
  */
-class Inbox(private val file: QueueFile, chance: Chance, private val now: () -> Instant) {
+class Inbox(
+    private val file: QueueFile,
+    chance: Chance,
+    private val cleaner: Cleaner = Cleaner.STANDARD,
+    private val now: () -> Instant,
+) {
     private val queue = file.load(chance)
+
+    /** How many messages wait, kept as they arrived, to be cleaned. */
+    val uncleaned: Int get() = queue.uncleaned
 
     /** How many saves have failed since the last one that worked. */
     var failedInARow = 0
@@ -26,17 +34,35 @@ class Inbox(private val file: QueueFile, chance: Chance, private val now: () -> 
         saved()
     }
 
+    /** One message from the receiver, as [receive] keeps a broadcast's. */
+    @Synchronized
+    fun receive(sender: String, body: String, zone: ZoneId, toE164: (String) -> String?): Boolean =
+        receive(listOf(Arrivals.Message(sender, body)), zone, toE164)
+
     /**
-     * A message from the receiver, kept at the phone's own time now in [zone]: the time a part
-     * carries is the network's, which can be off by minutes. Whether it reached disk.
+     * The messages of one broadcast, kept at the phone's own time now in [zone]: the time a part
+     * carries is the network's, which can be off by minutes. All are saved as they arrived first,
+     * then cleaned with every message still waiting to be, and saved again, so a fault in the
+     * cleaning costs the clean reading, never a message (#148). Whether they reached disk; a
+     * fault in cleaning one of them is thrown as [CleaningFailed] once all are saved.
      */
     @Synchronized
-    fun receive(sender: String, body: String, zone: ZoneId, toE164: (String) -> String?): Boolean {
+    fun receive(messages: List<Arrivals.Message>, zone: ZoneId, toE164: (String) -> String?): Boolean {
         val at = now()
-        queue.add(sender, body, OffsetDateTime.ofInstant(at, zone), at, toE164)
-        // Tried twice: a message whose save fails and whose app is then killed is lost uncounted.
-        return savedTrying() || savedTrying()
+        val before = queue.uncleaned
+        for (message in messages) queue.arrive(message.from, message.body, OffsetDateTime.ofInstant(at, zone), at)
+        val arrived = savedTwice()
+        try {
+            queue.settle(cleaner, toE164, fresh = queue.uncleaned - before)
+        } finally {
+            // Cleaned messages move in one save, which removes each as it arrived as it adds it cleaned.
+            savedTwice()
+        }
+        return arrived
     }
+
+    // Tried twice: a message whose save fails and whose app is then killed is lost uncounted.
+    private fun savedTwice(): Boolean = savedTrying() || savedTrying()
 
     private fun savedTrying(): Boolean =
         try {

@@ -40,10 +40,15 @@ class SmsReceiver : BroadcastReceiver() {
         val inbox = SmsInbox.get(context)
         // A national number is kept in E.164, read in the SIM's country (ADR-CVM-010, #144).
         val toE164 = SmsStore.simReader(context)
-        for (message in Arrivals.joined(parts)) {
-            val kept = inbox.receive(message.from, message.body, zone, toE164)
-            if (!kept) Log.w(TAG, "a new message could not be saved")
+        // Every message of the broadcast is kept as it arrived before any is cleaned, so a fault
+        // in the cleaning, thrown on as CleaningFailed with no word of a text, loses none (#148).
+        val kept = try {
+            inbox.receive(Arrivals.joined(parts), zone, toE164)
+        } finally {
+            val waiting = inbox.uncleaned
+            if (waiting > 0) Log.w(TAG, "$waiting new messages wait to be cleaned")
         }
+        if (!kept) Log.w(TAG, "a new message could not be saved")
     }
 
     private companion object {

@@ -1,0 +1,45 @@
+# Red run: a text is kept as it arrived before it is cleaned (#148)
+
+The tests were written first. They ran against the same API built with the behaviour main
+(9264991) had: a message was cleaned first and kept only after, and nothing was kept as it
+arrived. A cleaner stand-in throws an Error, with the text in its words, for a chosen text.
+
+    :plugins:sms:rules:test
+    169 tests completed, 11 failed
+
+    FAILED QueueBytesTest: a queue is saved as the same bytes as before the shared cursor queue,
+      in the format that adds the uncleaned()
+    FAILED QueueBytesTest: a queue saved before the list of the uncleaned reads back with that
+      list empty()
+    FAILED RawFirstTest: a lost key counts the messages not yet cleaned as dropped too()
+    FAILED RawFirstTest: a one-time code that cannot be cleaned is never answered, even unmasked()
+    FAILED RawFirstTest: an error from the cleaning carries neither the text nor the sender, nor
+      the error that held them()
+    FAILED RawFirstTest: a received message takes two saves, as it arrived and then cleaned in
+      its place()
+      expected: <2> but was: <1>
+    FAILED RawFirstTest: past the most a queue keeps, the oldest message not yet cleaned is
+      dropped and counted()
+      expected: <500> but was: <0>
+    FAILED RawFirstTest: a message whose cleaning fails is still on disk, and is answered once a
+      later version cleans it()
+    FAILED RawFirstTest: nothing that has not been cleaned is ever answered()
+    FAILED RawFirstTest: one message that cannot be cleaned never stops the next()
+    FAILED RawFirstTest: a message cleaned on a later try leaves the list of the uncleaned in the
+      same save()
+
+Where the message says "Unexpected exception type thrown", the stand-in's own Error escaped,
+with the text in its words, and the message was gone.
+
+Building it showed one more gap: one broadcast can hold several messages, and the receiver
+handed them in one at a time, so a fault cleaning the first would have stopped the rest. Its
+test was seen red against that one-at-a-time loop before the inbox took a whole broadcast:
+
+    FAILED RawFirstTest: a broadcast of several messages keeps them all, even when the first
+      cannot be cleaned()
+      expected: <[Ses vi?]> but was: <[]>
+
+The first mutation run of the change left survivors: no test checked the sender of a message
+cleaned on a later try, that the save which moves cleaned messages is tried again, or either
+end of the check on how many messages wait uncleaned. A test was added for each and seen red
+against its mutant; the text-message rules' mutation run then left no survivor.
