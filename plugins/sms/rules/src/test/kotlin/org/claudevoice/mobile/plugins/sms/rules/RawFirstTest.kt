@@ -210,4 +210,12 @@ class RawFirstTest {
         java.nio.ByteBuffer.wrap(over).putInt(countAt, SmsQueue.MOST_KEPT + 1)
         assertThrows<java.io.IOException> { SmsQueue.fromBytes(over, FixedChance("inst0001")) }
     }
+
+    @Test
+    fun `a fault in cleaning a new message is thrown on even when the most are already waiting`() {
+        val inbox = inbox(Failing("poison"))
+        val most = List(SmsQueue.MOST_KEPT) { Arrivals.Message("+4700000021", "poison $it") }
+        assertThrows<CleaningFailed> { inbox.receive(most, ZoneOffset.UTC, noCountry) }
+        assertThrows<CleaningFailed> { receive(inbox, "poison again") }
+    }
 }

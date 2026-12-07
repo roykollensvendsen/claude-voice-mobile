@@ -49,11 +49,12 @@ class Inbox(
     @Synchronized
     fun receive(messages: List<Arrivals.Message>, zone: ZoneId, toE164: (String) -> String?): Boolean {
         val at = now()
-        val before = queue.uncleaned
         for (message in messages) queue.arrive(message.from, message.body, OffsetDateTime.ofInstant(at, zone), at)
         val arrived = savedTwice()
         try {
-            queue.settle(cleaner, toE164, fresh = queue.uncleaned - before)
+            // Counted from the broadcast, not from how many wait: at the most a queue keeps, each
+            // new message drops an old one, and its fault must still be thrown on.
+            queue.settle(cleaner, toE164, fresh = minOf(messages.size, queue.uncleaned))
         } finally {
             // Cleaned messages move in one save, which removes each as it arrived as it adds it cleaned.
             savedTwice()

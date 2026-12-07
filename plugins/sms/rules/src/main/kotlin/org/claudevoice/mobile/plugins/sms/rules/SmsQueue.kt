@@ -149,7 +149,11 @@ class SmsQueue private constructor(private val queue: CursorQueue<Message>, arri
         faults.firstOrNull()?.let { throw CleaningFailed(it.javaClass.name) }
     }
 
-    /** Clean [raw] and move it into the queue; what the cleaning threw when it could not, else null. */
+    /**
+     * Clean [raw] and move it into the queue; what the cleaning threw when it could not, else null.
+     * It catches every Throwable on purpose: a message that cannot be cleaned must never stop the
+     * next, and [settle] throws on what a new message's cleaning threw, by its kind only.
+     */
     private fun moved(raw: Raw, cleaner: Cleaner, toE164: (String) -> String?): Throwable? =
         // Whatever the cleaning throws, the message stays as it arrived; its words are never kept.
         @Suppress("TooGenericExceptionCaught")
