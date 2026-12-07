@@ -34,7 +34,7 @@ class OutcomesToolTest {
         override fun cursor() = "Qm7Tz2pL" + (++cursors).toString().padStart(4, '0')
     }
 
-    private val outbox = Outbox(clock, { _, _ -> }, { _ -> }, {}, { "t-1" }, MadeUp.MOBILES)
+    private val outbox = Outbox(clock, { _, _ -> }, { _ -> }, {}, { "t-1" }, MadeUp.MOBILES, MadeUp.uptime(clock))
 
     private fun journal() = Journal.open(
         PlainFile(File(folder, "send-outcomes")) {},

@@ -63,6 +63,7 @@ class OutboxJournalTest {
             failed = { failures += it },
             tokens = { "t-${++drafts}" },
             mobiles = MadeUp.MOBILES,
+            elapsed = MadeUp.uptime(clock),
             tracking = Tracking(journal, { subscribed }, { permitted }, { failures += it }),
         )
 
@@ -108,6 +109,7 @@ class OutboxJournalTest {
             failed = {},
             tokens = { "t-1" },
             mobiles = MadeUp.MOBILES,
+            elapsed = MadeUp.uptime(clock),
             tracking = Tracking(null, { true }, { true }, {}),
         )
         outbox.request(kari, "Kommer om ti")

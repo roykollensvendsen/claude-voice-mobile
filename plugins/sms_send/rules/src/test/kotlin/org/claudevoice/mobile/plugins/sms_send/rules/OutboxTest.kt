@@ -172,6 +172,7 @@ class OutboxTest {
                 failed = {},
                 tokens = { "t" },
                 mobiles = MadeUp.MOBILES,
+                elapsed = { Duration.ZERO },
             )
             outbox.confirm(token(outbox.request(to, "Hei")), 1)
             val start = CyclicBarrier(2)

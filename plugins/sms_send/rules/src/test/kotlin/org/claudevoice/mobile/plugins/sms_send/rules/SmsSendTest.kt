@@ -1,6 +1,7 @@
 package org.claudevoice.mobile.plugins.sms_send.rules
 
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.serialization.json.Json
@@ -23,6 +24,7 @@ class SmsSendTest {
         failed = {},
         tokens = { "t1" },
         mobiles = MadeUp.MOBILES,
+        elapsed = { Duration.ZERO },
     )
 
     private fun call(tool: String, arguments: String) =

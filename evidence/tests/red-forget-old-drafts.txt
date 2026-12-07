@@ -32,4 +32,4 @@ The first mutation run of the change left survivors: a Kotlin getter on each sta
 line that moves a draft's day on a new version. Three tests were added for them and each was
 seen red against its mutant: a held draft survives the clock set a day forward, an armed text
 can still be stopped two days on, and a new version moves the day a draft is kept from. The
-sending rules' mutation run then killed 512 of 512.
+sending rules' mutation run then left no survivor.
