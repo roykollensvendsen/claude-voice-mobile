@@ -55,9 +55,9 @@ class Outbox(
     private val failed: (String) -> Unit,
     private val tokens: () -> String,
     private val mobiles: Mobiles,
+    private val elapsed: () -> Duration,
     private val delay: Duration = DEFAULT_DELAY,
     private val tracking: Tracking? = null,
-    private val elapsed: () -> Duration = { Duration.ofMillis(clock.millis()) },
 ) {
     init {
         require(delay >= FLOOR) { "the undo delay may not be under ${FLOOR.seconds} seconds" }

@@ -1,6 +1,7 @@
 package org.claudevoice.mobile.plugins.sms_send.rules
 
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.serialization.json.Json
@@ -50,6 +51,7 @@ class SeveralRecipientsTest {
             failed = { failures += it },
             tokens = { "t${++next}" },
             mobiles = MadeUp.MOBILES,
+            elapsed = { Duration.ZERO },
         )
         val recipients = Recipients(clock, tokens = { "p${++next}" }) { matches ->
             lookups += 1
@@ -209,6 +211,7 @@ class SeveralRecipientsTest {
             failed = {},
             tokens = { "t1" },
             mobiles = MadeUp.MOBILES,
+            elapsed = { Duration.ZERO },
         )
         drafted = outbox.request(listOf(a, b), "Kommer")
         outbox.confirm(token(drafted!!), 1)

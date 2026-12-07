@@ -1,6 +1,7 @@
 package org.claudevoice.mobile.plugins.sms_send
 
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.coroutines.Continuation
@@ -34,6 +35,7 @@ class SmsSendPluginTest {
         // The made-up +47 00 range no one is given, on a Norwegian SIM: the rules' MadeUp.MOBILES,
         // written out again because this module's tests cannot see the rules' test classes (#226).
         mobiles = Mobiles(mapOf("NO" to Regex("\\+4700[0-9]{6}"))) { "NO" },
+        elapsed = { Duration.ZERO },
     )
     // A made-up contact, with a number in the +47 00 range no one is given.
     private val recipients = Recipients(Clock.fixed(Instant.EPOCH, ZoneId.of("UTC")), { "p1" }) { matches ->
