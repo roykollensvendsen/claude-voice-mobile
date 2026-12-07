@@ -43,3 +43,12 @@ The first mutation run of the change left survivors: no test checked the sender 
 cleaned on a later try, that the save which moves cleaned messages is tried again, or either
 end of the check on how many messages wait uncleaned. A test was added for each and seen red
 against its mutant; the text-message rules' mutation run then left no survivor.
+
+Review found one more gap: with the most a queue keeps already waiting uncleaned, each new
+message drops an old one, so counting new messages by how many wait gave none, and a new
+message's fault was not thrown on. Its test was seen red before new messages were counted
+from the broadcast:
+
+    FAILED RawFirstTest: a fault in cleaning a new message is thrown on even when the most are
+      already waiting()
+      Expected ...CleaningFailed to be thrown, but nothing was thrown.
