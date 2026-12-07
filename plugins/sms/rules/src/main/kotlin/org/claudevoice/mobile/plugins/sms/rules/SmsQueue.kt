@@ -29,6 +29,40 @@ data class Kept(
     val at: OffsetDateTime,
 )
 
+/** What cleaning makes of a message as it arrived: its sender read, a code masked, its text cut. */
+class Cleaned(val from: Senders.Heard, val text: String, val cut: Boolean, val masked: Boolean)
+
+/** Cleans a message as it arrived; [STANDARD] is the phone's, and a test may put one in that throws. */
+fun interface Cleaner {
+    fun clean(from: String, body: String, toE164: (String) -> String?): Cleaned
+
+    companion object {
+        /**
+         * The sender kept as [Senders.heard] gives it, with [toE164] for a national number;
+         * whether the message is hidden is decided on the sender as it came. A kept text is cut
+         * to [SmsQueue.LONGEST_TEXT].
+         */
+        val STANDARD = Cleaner { from, body, toE164 ->
+            val heard = Senders.heard(from, toE164)
+            val masked = OneTimeCodes.shown(from, body) is Shown.Hidden
+            val count = body.codePointCount(0, body.length)
+            val cut = !masked && count > SmsQueue.LONGEST_TEXT
+            val text = when {
+                masked -> OneTimeCodes.line(heard.from)
+                cut -> body.substring(0, body.offsetByCodePoints(0, SmsQueue.LONGEST_TEXT))
+                else -> body
+            }
+            Cleaned(heard, text, cut, masked)
+        }
+    }
+}
+
+/**
+ * A text's cleaning failed. It names only the kind of fault: what the cleaning threw may hold
+ * the text or the sender, so it is never kept as the cause (#148).
+ */
+class CleaningFailed(kind: String) : Error("a text could not be cleaned: $kind")
+
 /** One answer of `sms_since`, before it is put into the answer's JSON. */
 class Batch(val messages: List<Kept>, val cursor: String, val more: Boolean, val dropped: Int, val reset: Boolean)
 
@@ -40,7 +74,13 @@ class Batch(val messages: List<Kept>, val cursor: String, val more: Boolean, val
  * it, and past [MOST_KEPT] messages, or [LONGEST_KEPT], the oldest is dropped and counted. What is
  * here is the message's own: masked before it is kept, its sender cleaned, its text cut.
  */
-class SmsQueue private constructor(private val queue: CursorQueue<Message>) {
+class SmsQueue private constructor(private val queue: CursorQueue<Message>, arrived: List<Raw> = emptyList()) {
+    /**
+     * A message as it arrived, kept sealed in the app's own storage until it is cleaned (#148).
+     * It is never answered, never logged, and never leaves the phone.
+     */
+    private class Raw(val from: String, val body: String, val at: OffsetDateTime, val arrived: Instant)
+
     private class Message(
         val from: Senders.Heard,
         val text: String,
@@ -51,14 +91,23 @@ class SmsQueue private constructor(private val queue: CursorQueue<Message>) {
         fun kept(id: String) = Kept(id, from.from, from.kind, text, cut, masked, at)
     }
 
-    /** How many messages wait. */
-    val size: Int get() = queue.size
+    private val arrived = ArrayDeque(arrived)
+
+    /** Whether the messages kept as they arrived changed since [takeChanged] was last asked. */
+    private var arrivedChanged = false
+
+    /** How many messages the queue holds, cleaned or not: a lost key counts them all as dropped. */
+    val size: Int get() = queue.size + arrived.size
 
     /** Mark the queue as changed again, when what [takeChanged] reported could not be saved. */
     fun markChanged() = queue.markChanged()
 
     /** Whether the queue changed since this was last asked, so that it must be saved. */
-    fun takeChanged(): Boolean = queue.takeChanged()
+    fun takeChanged(): Boolean {
+        val changed = queue.takeChanged() or arrivedChanged
+        arrivedChanged = false
+        return changed
+    }
 
     /**
      * Keep a new message, masked first, and drop what is now too old or too many. The sender is
@@ -66,17 +115,53 @@ class SmsQueue private constructor(private val queue: CursorQueue<Message>) {
      * is hidden is decided on the sender as it came. A kept text is cut to [LONGEST_TEXT].
      */
     fun add(from: String, body: String, at: OffsetDateTime, now: Instant, toE164: (String) -> String?) {
-        val heard = Senders.heard(from, toE164)
-        val masked = OneTimeCodes.shown(from, body) is Shown.Hidden
-        val count = body.codePointCount(0, body.length)
-        val cut = !masked && count > LONGEST_TEXT
-        val text = when {
-            masked -> OneTimeCodes.line(heard.from)
-            cut -> body.substring(0, body.offsetByCodePoints(0, LONGEST_TEXT))
-            else -> body
-        }
-        queue.add(Message(heard, text, cut, masked, at), now)
+        val cleaned = Cleaner.STANDARD.clean(from, body, toE164)
+        queue.add(Message(cleaned.from, cleaned.text, cleaned.cut, cleaned.masked, at), now)
     }
+
+    /** How many messages wait, kept as they arrived, to be cleaned. */
+    val uncleaned: Int get() = arrived.size
+
+    /**
+     * Keep a message as it arrived, to be cleaned by [settle]; past [MOST_KEPT] of them the
+     * oldest is dropped and counted, as the queue drops its own.
+     */
+    fun arrive(from: String, body: String, at: OffsetDateTime, now: Instant) {
+        arrived.addLast(Raw(from, body, at, now))
+        if (arrived.size > MOST_KEPT) {
+            arrived.removeFirst()
+            queue.lost(1)
+        }
+        arrivedChanged = true
+    }
+
+    /**
+     * Clean every message kept as it arrived, oldest first, and move each into the queue. One
+     * that fails stays to be cleaned by a later try, and never stops the next. When one of the
+     * [fresh] newest fails, the first such fault is thrown, as [CleaningFailed], once the others
+     * are moved: a fault in cleaning a new message is never hidden, and costs only its clean
+     * reading. One that failed before is only tried again.
+     */
+    fun settle(cleaner: Cleaner, toE164: (String) -> String?, fresh: Int = 0) {
+        val waiting = arrived.toList()
+        val new = waiting.takeLast(fresh).toSet()
+        val faults = waiting.mapNotNull { raw -> moved(raw, cleaner, toE164)?.takeIf { raw in new } }
+        faults.firstOrNull()?.let { throw CleaningFailed(it.javaClass.name) }
+    }
+
+    /** Clean [raw] and move it into the queue; what the cleaning threw when it could not, else null. */
+    private fun moved(raw: Raw, cleaner: Cleaner, toE164: (String) -> String?): Throwable? =
+        // Whatever the cleaning throws, the message stays as it arrived; its words are never kept.
+        @Suppress("TooGenericExceptionCaught")
+        try {
+            val cleaned = cleaner.clean(raw.from, raw.body, toE164)
+            arrived.remove(raw)
+            queue.add(Message(cleaned.from, cleaned.text, cleaned.cut, cleaned.masked, raw.at), raw.arrived)
+            arrivedChanged = true
+            null
+        } catch (fault: Throwable) {
+            fault
+        }
 
     /** The answer to `sms_since(cursor)`: passing a cursor acknowledges the answer that gave it. */
     fun since(cursor: String?, now: Instant): Batch {
@@ -96,9 +181,15 @@ class SmsQueue private constructor(private val queue: CursorQueue<Message>) {
             to.writeBoolean(message.cut)
             to.writeBoolean(message.masked)
             to.writeByte(message.from.kind.ordinal)
-            to.writeLong(message.at.toEpochSecond())
-            to.writeInt(message.at.nano)
-            to.writeInt(message.at.offset.totalSeconds)
+            writeTime(to, message.at)
+        }
+        out.writeInt(arrived.size)
+        for (raw in arrived) {
+            writeText(out, raw.from)
+            writeText(out, raw.body)
+            writeTime(out, raw.at)
+            out.writeLong(raw.arrived.epochSecond)
+            out.writeInt(raw.arrived.nano)
         }
         return bytes.toByteArray()
     }
@@ -117,7 +208,14 @@ class SmsQueue private constructor(private val queue: CursorQueue<Message>) {
         private const val LONGEST_TEXT_BYTES = LONGEST_TEXT * 4
 
         // 2 added each message's kind and whether its text was cut, and keeps drops as a total.
-        private const val FORMAT = 2
+        // 3 adds the messages kept as they arrived, not yet cleaned, after the rest (#148). An
+        // older version reads a format it does not know as a lost queue, counted as dropped.
+        private const val FORMAT = 3
+        private val FORMATS = setOf(2, FORMAT)
+
+        // A message as it arrived is not yet cut, so it may be as long as one joined from the most
+        // parts a message can have; this bounds only what a damaged length may ask for.
+        private const val LONGEST_ARRIVED_BYTES = 1 shl 20
 
         private val AT = { message: Message -> message.at.toInstant() }
 
@@ -142,8 +240,20 @@ class SmsQueue private constructor(private val queue: CursorQueue<Message>) {
             }
 
         private fun read(input: DataInputStream, chance: Chance): SmsQueue {
-            if (input.readInt() != FORMAT) throw IOException("not a queue of this format")
-            return SmsQueue(CursorQueue.read(input, chance, AT, ::message))
+            val format = input.readInt()
+            if (format !in FORMATS) throw IOException("not a queue of this format")
+            val queue = CursorQueue.read(input, chance, AT, ::message)
+            val count = if (format == FORMAT) input.readInt() else 0
+            if (count !in 0..MOST_KEPT) throw IOException("$count messages not yet cleaned")
+            return SmsQueue(queue, List(count) { raw(input) })
+        }
+
+        private fun raw(input: DataInputStream): Raw {
+            val from = readText(input, LONGEST_ARRIVED_BYTES)
+            val body = readText(input, LONGEST_ARRIVED_BYTES)
+            val at = readTime(input)
+            val arrived = Instant.ofEpochSecond(input.readLong(), input.readInt().toLong())
+            return Raw(from, body, at, arrived)
         }
 
         private fun message(input: DataInputStream): Message {
@@ -152,11 +262,7 @@ class SmsQueue private constructor(private val queue: CursorQueue<Message>) {
             val cut = input.readBoolean()
             val masked = input.readBoolean()
             val kind = kind(input.readByte().toInt())
-            val second = input.readLong()
-            val nano = input.readInt()
-            val offset = ZoneOffset.ofTotalSeconds(input.readInt())
-            val at = OffsetDateTime.ofInstant(Instant.ofEpochSecond(second, nano.toLong()), offset)
-            return Message(Senders.Heard(from, kind), text, cut, masked, at)
+            return Message(Senders.Heard(from, kind), text, cut, masked, readTime(input))
         }
 
         // A text by its length in bytes: a long message joined from many parts can pass the
@@ -173,13 +279,28 @@ class SmsQueue private constructor(private val queue: CursorQueue<Message>) {
             return kinds[ordinal]
         }
 
-        private fun readText(input: DataInputStream): String {
+        private fun readText(input: DataInputStream, longest: Int = LONGEST_TEXT_BYTES): String {
             val length = input.readInt()
             // No kept text is longer, so a damaged length never asks for gigabytes.
-            if (length < 0 || length > LONGEST_TEXT_BYTES) throw IOException("a text of $length bytes")
+            if (length < 0 || length > longest) throw IOException("a text of $length bytes")
             val bytes = ByteArray(length)
             input.readFully(bytes)
             return String(bytes, Charsets.UTF_8)
         }
     }
+}
+
+/** A time as the queue keeps it: the second, the nanosecond and the offset. */
+private fun writeTime(out: DataOutputStream, at: OffsetDateTime) {
+    out.writeLong(at.toEpochSecond())
+    out.writeInt(at.nano)
+    out.writeInt(at.offset.totalSeconds)
+}
+
+/** A time [writeTime] kept. */
+private fun readTime(input: DataInputStream): OffsetDateTime {
+    val second = input.readLong()
+    val nano = input.readInt()
+    val offset = ZoneOffset.ofTotalSeconds(input.readInt())
+    return OffsetDateTime.ofInstant(Instant.ofEpochSecond(second, nano.toLong()), offset)
 }

@@ -149,6 +149,17 @@ holds an accent or æ, ø or å, so the cleaning never changes them. A digit is
 any decimal digit, in any script. The cleaned copy is only for matching. What
 is masked is the original message, whole.
 
+**Kept before it is cleaned (#148).** A text is first kept as it arrived,
+sealed in the app's own storage and excluded from backups, until it has been
+cleaned. Nothing that has not been cleaned is ever answered, logged or sent off
+the phone. A text whose cleaning fails stays kept and is cleaned again by a
+later version, at the next text that arrives. Moving a text from kept-as-it-
+arrived into the queue is one save, so a crash never leaves it in both. A fault
+in cleaning a new text is thrown on with only the fault's kind, never its words,
+which may quote the text. The file's format number rises with this; an older
+version of the app reads the new format as a lost queue and counts what it held
+as dropped, so going back a version costs the waiting texts, never a crash.
+
 A masked message is sent as "a one-time code from <sender>", with `masked:
 true`. The whole message is still in the phone's own text app, where the
 owner reads the code.

@@ -404,9 +404,10 @@ class SmsQueueTest {
         val q = queue()
         q.addFriend("en")
         val bytes = q.toBytes()
-        // The kind is the byte just before the message's time, whose 16 bytes end the queue.
+        // The kind is the byte just before the message's time, whose 16 bytes end the cleaned
+        // messages; the count of those not yet cleaned, 4 bytes, ends the queue (#148).
         for (kind in listOf(-1, Senders.Kind.entries.size, 9)) {
-            bytes[bytes.size - 17] = kind.toByte()
+            bytes[bytes.size - 21] = kind.toByte()
             assertThrows<IOException>("kind $kind") { SmsQueue.fromBytes(bytes, Counted()) }
         }
     }
@@ -416,10 +417,11 @@ class SmsQueueTest {
         val q = queue()
         q.addFriend("en")
         val good = q.toBytes()
-        // From the end: time 16, kind, masked and cut 1 each, the text "en" 2, then its length.
-        val textLength = good.size - 25
-        val second = good.size - 16
-        val offset = good.size - 4
+        // From the end: the count of those not yet cleaned 4, time 16, kind, masked and cut 1
+        // each, the text "en" 2, then its length.
+        val textLength = good.size - 29
+        val second = good.size - 20
+        val offset = good.size - 8
         val broken = listOf<(java.nio.ByteBuffer) -> Unit>(
             { it.putInt(textLength, -1) },
             { it.putInt(textLength, Int.MAX_VALUE) },
